@@ -1,0 +1,5 @@
+#!/usr/bin/with-contenv bash
+
+envsubst < /upldefaults/default > /upldefaults/default.tmp
+
+mv /upldefaults/default.tmp /config/nginx/site-confs/default

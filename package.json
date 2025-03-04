@@ -1,0 +1,72 @@
+{
+  "name": "unapp-api",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "NODE_ENV=production nodemon src/index.js",
+    "dev": "NODE_ENV=development nodemon --inspect src/index.js",
+    "standard": "standard --fix",
+    "swagger-autogen": "node swagger.js",
+    "test": "NODE_ENV=test jest --verbose --silent --detectOpenHandles"
+  },
+  "eslintConfig": {
+    "extends": "./node_modules/standard/eslintrc.json",
+    "env": {
+      "jest": true
+    }
+  },
+  "standard": {
+    "env": [
+      "jest"
+    ]
+  },
+  "jest": {
+    "testEnvironment": "node"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://bitbucket.org/"
+  },
+  "keywords": [],
+  "author": "Anonimos",
+  "license": "ISC",
+  "homepage": "https://bitbucket.org/",
+  "dependencies": {
+    "@azure/identity": "^2.1.0",
+    "@azure/keyvault-keys": "^4.4.0",
+    "@azure/synapse-artifacts": "^1.0.0-beta.10",
+    "dotenv": "^16.0.0",
+    "express": "^4.17.2",
+    "jsonwebtoken": "^8.5.1",
+    "morgan": "^1.10.0",
+    "node-cache": "^5.1.2",
+    "nodemailer": "^6.7.2",
+    "nodemailer-sendgrid-transport": "^0.2.0",
+    "pdfkit": "^0.15.0",
+    "pdfmake": "^0.2.10",
+    "sequelize": "^6.15.0",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "@azure/abort-controller": "^1.1.0",
+    "@azure/storage-blob": "^12.12.0",
+    "@babel/plugin-transform-modules-commonjs": "^7.16.8",
+    "@sentry/node": "^5.5.0",
+    "@sentry/tracing": "^7.17.4",
+    "jest": "^27.5.1",
+    "moment": "^2.29.4",
+    "mysql2": "^2.3.3",
+    "node-cron": "^3.0.2",
+    "nodemon": "^2.0.15",
+    "sequelize-cli": "^6.4.1",
+    "sequelize-mock": "^0.10.2",
+    "standard": "^16.0.4",
+    "supertest": "^6.2.2",
+    "swagger-autogen": "^2.23.1",
+    "swagger-ui-express": "^4.6.2",
+    "tedious": "^14.3.0",
+    "winston": "^3.8.2"
+  }
+}
