@@ -24,7 +24,7 @@ const Modules = sequelize.define('modules', {
     type: DataTypes.BOOLEAN
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 
@@ -51,7 +51,7 @@ const Features = sequelize.define('features', {
     allowNull: false
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 
@@ -82,7 +82,7 @@ const Permission = sequelize.define('permission', {
     type: DataTypes.BOOLEAN
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 

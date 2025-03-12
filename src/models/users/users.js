@@ -47,7 +47,7 @@ const Users = sequelize.define('users', {
     allowNull: false
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 
@@ -70,7 +70,7 @@ const Roles = sequelize.define('roles', {
     allowNull: false
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 
@@ -85,7 +85,7 @@ const UserRoles = sequelize.define('user_roles', {
     type: DataTypes.BOOLEAN
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 

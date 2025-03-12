@@ -1,5 +1,5 @@
-import users from './users.js'
-import health from './health.js'
+import users from './users.js';
+import health from './health.js';
 
 const routes = [
   users,
