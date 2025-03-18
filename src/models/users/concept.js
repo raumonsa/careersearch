@@ -18,7 +18,7 @@ const Concepts = sequelize.define('concepts', {
     type: DataTypes.BOOLEAN
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 
@@ -41,7 +41,7 @@ const RoleConceptPermisions = sequelize.define('role_concept_permissions', {
     allowNull: false
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 
@@ -79,7 +79,7 @@ const UsersConcepts = sequelize.define('users_concepts', {
     allowNull: false
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 

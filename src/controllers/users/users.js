@@ -1,5 +1,6 @@
 import {
-  Users, UserRoles, Roles, UnapUsers, UnapCities
+  Users, UserRoles, Roles, UnapUsers, UnapCities,
+  Password
 } from '../../models/users/users.js'
 import {
   Features, Modules, Permission
@@ -14,6 +15,7 @@ import { sequelize } from '../../util/database.js'
 // import { Op, Sequelize } from 'sequelize'
 // const moment = require('moment')
 import moment from 'moment'
+import bcrypt from 'bcryptjs';
 
 const dict = { á: 'a', Á: 'A', é: 'e', É: 'E', ó: 'o', Ó: 'O', í: 'i', Í: 'I', ñ: 'n', Ñ: 'N', ü: 'u' }
 const JwtSecret = 'UnappKey2024'
@@ -93,6 +95,86 @@ const getUsers = async (req, res, next) => {
   }
 }
 
+const getPasswords = async (req, res, next) => {
+  const page = parseInt(req.query.page) || DEFAULT_PAGE
+  const perPage = req.query.per_page ? parseInt(req.query.per_page) : ITEMS_PER_PAGE
+
+  try {
+
+    const include = [
+      {
+        model: Users,
+        attributes: ['id_usuario']
+      }
+    ]
+    const { count, rows } = await Password.findAndCountAll(
+      {
+        include,
+        distinct: true,
+        limit: perPage,
+        offset: (page - 1) * perPage
+      })
+
+    res.status(HttpStatusCode.OK).json({
+      message: 'Fetched Passwords successfully.',
+      results: rows,
+      next: (perPage * page < count && perPage > 0) ? page + 1 : null,
+      previous: page > 1 ? page - 1 : null,
+      count
+    })
+  } catch (error) {
+    errorHandler(error, req, res, next)
+  }
+}
+
+const createUser = async (req, res, next) => {
+  const { nombre, apellido, email, telefono, fecha_nacimiento, genero, id_ciudad, id_region_preferencia, id_tipo_institucion, pass, pass2 } = req.body;
+  try {
+    //Encriptar contraseñas
+    const hashedPassword = await bcrypt.hash(pass, 10);
+    const hashedPassword2 = await bcrypt.hash(pass2, 10);
+
+    if(!nombre || !apellido || !email || !telefono || !fecha_nacimiento || !genero || !id_ciudad || !id_region_preferencia || !id_tipo_institucion || !pass || !pass2){
+      return res.status(HttpStatusCode.NOT_FOUND).json({
+        message: 'Todos los datos son obligatorios',
+        success: false
+      })
+    } if(pass===pass2){
+      // Crear el usuario
+        const nuevoUsuario = await Users.create({
+          nombre,
+          apellido,
+          email,
+          telefono,
+          fecha_nacimiento,
+          genero,
+          id_ciudad,
+          id_region_preferencia,
+          id_tipo_institucion
+        });
+        // Crear la contraseña asociada al usuario
+        await Password.create({
+          id_usuario: nuevoUsuario.id_usuario,
+          pass: hashedPassword,
+          pass2: hashedPassword2
+        });
+
+        res.status(HttpStatusCode.OK).json(
+          { mensaje: 'Cuenta creada exitosamente', 
+            usuario: nuevoUsuario 
+          });
+    } else{
+        return res.status(HttpStatusCode.BAD_REQUEST).json({
+          message: 'Las contraseñas no coinciden',
+          success: false
+        })
+    }
+    
+  } catch (error) {
+      errorHandler(error, req, res, next)
+  }
+}
+
 const getUnappUsers = async (req, res, next) => {
   const page = parseInt(req.query.page) || DEFAULT_PAGE
   const perPage = req.query.per_page ? parseInt(req.query.per_page) : ITEMS_PER_PAGE
@@ -137,7 +219,7 @@ const getUserRoles = async (req, res, next) => {
     const include = [
       {
         model: Users,
-        attributes: ['id_code']
+        attributes: ['id_usuario']
       },
       {
         model: Roles,
@@ -385,7 +467,7 @@ const postUser = async (req, res, next) => {
         where: {
           is_active: 1
         },
-        attributes: ['id_user'],
+        attributes: ['id_usuario'],
         include: [
           {
             model: Roles,
@@ -654,5 +736,7 @@ export {
   postUser,
   postRolePermission,
   postRoles,
-  getUnappUsers
+  getUnappUsers,
+  getPasswords,
+  createUser
 }

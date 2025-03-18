@@ -1,54 +1,82 @@
 import { DataTypes } from 'sequelize'
 import { sequelize } from '../../util/database.js'
 
-const Users = sequelize.define('users', {
-  id_code: {
+const Users = sequelize.define('usuarios_registrados', {
+  id_usuario: {
     type: DataTypes.INTEGER,
     autoIncrement: true,
     allowNull: false,
     primaryKey: true
   },
-  ds_names: {
-    type: DataTypes.STRING(200),
+  nombre: {
+    type: DataTypes.STRING(100),
     allowNull: false
   },
-  ds_lastNames: {
-    type: DataTypes.STRING(200)
+  apellido: {
+    type: DataTypes.STRING(100)
   },
-  nm_rut: {
+  email: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+  },
+  telefono: {
+    type: DataTypes.STRING(16),
+    allowNull: false
+  },
+  fecha_nacimiento: {
+    type: DataTypes.STRING(16),
+    allowNull: false
+  },
+  genero: {
+    type: DataTypes.STRING(24),
+    allowNull: false
+  },
+  id_ciudad: {
     type: DataTypes.INTEGER,
     allowNull: false
   },
-  ds_digit: {
-    type: DataTypes.STRING(1),
-    allowNull: false
-  },
-  ds_username: {
-    type: DataTypes.STRING(200),
-    allowNull: false
-  },
-  ds_password: {
-    type: DataTypes.STRING(200),
-    allowNull: false
-  },
-  ds_email: {
-    type: DataTypes.STRING(200),
-    allowNull: false
-  },
-  id_usertype: {
+  id_region_preferencia: {
     type: DataTypes.INTEGER,
     allowNull: false
   },
-  is_active: {
-    type: DataTypes.BOOLEAN
-  },
-  ds_attributes: {
-    type: DataTypes.STRING(2000),
-    allowNull: false
+  id_tipo_institucion: {
+    type: DataTypes.INTEGER
   }
 }, {
-  schema: 'garden',
-  freezeTableName: true
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
+const Password = sequelize.define('usuarios_pii_data', {
+  id_usuario:{
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true,
+    references:{
+      model: Users,
+      key: 'id_usuario'
+    }
+  },
+  pass: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  pass2: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  }
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+
+})
+
+Users.hasOne(Password, { foreignKey: 'id_usuario' })
+Password.belongsTo(Users, {
+  foreignKey: { name: 'id_usuario', allowNull: false }
 })
 
 const Roles = sequelize.define('roles', {
@@ -70,7 +98,7 @@ const Roles = sequelize.define('roles', {
     allowNull: false
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 
@@ -85,7 +113,7 @@ const UserRoles = sequelize.define('user_roles', {
     type: DataTypes.BOOLEAN
   }
 }, {
-  schema: 'garden',
+  schema: 'main',
   freezeTableName: true
 })
 
@@ -174,5 +202,6 @@ export {
   Roles,
   UserRoles,
   UnapUsers,
-  UnapCities
+  UnapCities,
+  Password
 }

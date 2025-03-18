@@ -37,6 +37,7 @@
     "@azure/identity": "^2.1.0",
     "@azure/keyvault-keys": "^4.4.0",
     "@azure/synapse-artifacts": "^1.0.0-beta.10",
+    "bcryptjs": "^3.0.2",
     "dotenv": "^16.0.0",
     "express": "^4.17.2",
     "jsonwebtoken": "^8.5.1",
