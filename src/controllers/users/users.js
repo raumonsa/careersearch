@@ -1,6 +1,5 @@
 import {
-  Users, UserRoles, Roles, UnapUsers, UnapCities,
-  Password
+  Users, UserRoles, Roles, UnapUsers, Location, Password
 } from '../../models/users/users.js'
 import {
   Features, Modules, Permission
@@ -127,19 +126,50 @@ const getPasswords = async (req, res, next) => {
   }
 }
 
+const getLocations = async(req, res, next) => {
+  const page = parseInt(req.query.page) || DEFAULT_PAGE
+  const perPage = req.query.per_page ? parseInt(req.query.per_page) : ITEMS_PER_PAGE
+
+  try {
+
+
+    const { count, rows } = await Location.findAndCountAll(
+      {
+        distinct: true,
+        limit: perPage,
+        offset: (page - 1) * perPage
+      })
+
+    res.status(HttpStatusCode.OK).json({
+      message: 'Fetched Locations successfully.',
+      results: rows,
+      next: (perPage * page < count && perPage > 0) ? page + 1 : null,
+      previous: page > 1 ? page - 1 : null,
+      count
+    })
+  } catch (error) {
+    errorHandler(error, req, res, next)
+  }
+}
+
 const createUser = async (req, res, next) => {
-  const { nombre, apellido, email, telefono, fecha_nacimiento, genero, id_ciudad, id_region_preferencia, id_tipo_institucion, pass, pass2 } = req.body;
+  const { nombre, apellido, email, telefono, fecha_nacimiento, genero, pass, pass2 } = req.body;
   try {
     //Encriptar contraseñas
     const hashedPassword = await bcrypt.hash(pass, 10);
     const hashedPassword2 = await bcrypt.hash(pass2, 10);
 
-    if(!nombre || !apellido || !email || !telefono || !fecha_nacimiento || !genero || !id_ciudad || !id_region_preferencia || !id_tipo_institucion || !pass || !pass2){
+    if(!nombre || !apellido || !email || !telefono || !fecha_nacimiento || !genero  || !pass || !pass2){
       return res.status(HttpStatusCode.NOT_FOUND).json({
         message: 'Todos los datos son obligatorios',
         success: false
       })
-    } if(pass===pass2){
+    } if (pass !== pass2) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'Las contraseñas no coinciden',
+        success: false
+      });
+    }
       // Crear el usuario
         const nuevoUsuario = await Users.create({
           nombre,
@@ -148,9 +178,6 @@ const createUser = async (req, res, next) => {
           telefono,
           fecha_nacimiento,
           genero,
-          id_ciudad,
-          id_region_preferencia,
-          id_tipo_institucion
         });
         // Crear la contraseña asociada al usuario
         await Password.create({
@@ -163,15 +190,57 @@ const createUser = async (req, res, next) => {
           { mensaje: 'Cuenta creada exitosamente', 
             usuario: nuevoUsuario 
           });
-    } else{
-        return res.status(HttpStatusCode.BAD_REQUEST).json({
-          message: 'Las contraseñas no coinciden',
-          success: false
-        })
-    }
-    
-  } catch (error) {
+    }catch (error) {
       errorHandler(error, req, res, next)
+  }
+}
+
+const addLocation = async (req, res, next) => {
+  const { email } = req.params;
+  const {nombre_ciudad} = req.body;
+
+  try{
+    if(!nombre_ciudad){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'El Campo nombre_ciudad es obligatorio',
+        success: false
+    })
+  }
+  const user = await Users.findOne({
+     where: { email: email } });
+
+    if (!user) {
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: "Usuario no encontrado" 
+      });
+    }
+
+     const ciudad = await Location.findOne({
+     where: { nombre_ciudad },
+    });
+
+    if (!ciudad) {
+      return res.status(HttpStatusCode.NOT_FOUND).json({
+        message: 'La ciudad no está registrada',
+        success: false
+      });
+    }
+
+    await user.update({
+      id_ciudad: ciudad.id_ciudad,
+      id_region: ciudad.id_region
+    })
+
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      message: "Usuario actualizado",
+      data: user 
+    });
+
+  }catch (error){
+    errorHandler(error, req, res, next)
+
   }
 }
 
@@ -738,5 +807,7 @@ export {
   postRoles,
   getUnappUsers,
   getPasswords,
-  createUser
+  createUser,
+  getLocations,
+  addLocation
 }

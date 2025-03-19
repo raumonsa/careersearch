@@ -1,6 +1,27 @@
 import { DataTypes } from 'sequelize'
 import { sequelize } from '../../util/database.js'
 
+const Location = sequelize.define('zona_geografica', {
+  id_ciudad: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true
+  },
+  nombre_ciudad: {
+    type: DataTypes.STRING(255)
+  },
+  id_region: {
+    type: DataTypes.INTEGER
+  },
+  nombre_region: {
+    type: DataTypes.STRING(255)
+  }
+}, {
+  schema: 'cs',
+  freezeTableName: true
+})
+
 const Users = sequelize.define('usuarios_registrados', {
   id_usuario: {
     type: DataTypes.INTEGER,
@@ -33,20 +54,39 @@ const Users = sequelize.define('usuarios_registrados', {
   },
   id_ciudad: {
     type: DataTypes.INTEGER,
-    allowNull: false
+    allowNull: true,
+    references:{
+      model: Location,
+      key: 'id_ciudad'
+    }
   },
   id_region_preferencia: {
     type: DataTypes.INTEGER,
-    allowNull: false
+    allowNull: true
   },
   id_tipo_institucion: {
-    type: DataTypes.INTEGER
+    type: DataTypes.INTEGER,
+    allowNull: true
+
+  },
+  id_region: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references:{
+      model: Location,
+      key: 'id_region'
+    }
   }
 }, {
   schema: 'cs',
   freezeTableName: true,
   timestamps: false // Desactiva createdAt y updatedAt
 })
+
+Location.hasMany(Users, { foreignKey: 'id_ciudad', sourceKey: 'id_ciudad'
+});
+Users.belongsTo(Location, {foreignKey: 'id_ciudad',  targetKey: 'id_ciudad'   
+});
 
 const Password = sequelize.define('usuarios_pii_data', {
   id_usuario:{
@@ -70,7 +110,7 @@ const Password = sequelize.define('usuarios_pii_data', {
 }, {
   schema: 'cs',
   freezeTableName: true,
-  timestamps: false // Desactiva createdAt y updatedAt
+  timestamps: false 
 
 })
 
@@ -171,37 +211,12 @@ const UnapUsers = sequelize.define('unap_users', {
   freezeTableName: true
 })
 
-const UnapCities = sequelize.define('unap_cities', {
-  id_city: {
-    type: DataTypes.INTEGER,
-    autoIncrement: true,
-    allowNull: false,
-    primaryKey: true
-  },
-  city_name: {
-    type: DataTypes.STRING(255)
-  },
-  ent_superior: {
-    type: DataTypes.INTEGER
-  },
-  id_region: {
-    type: DataTypes.INTEGER
-  }
-}, {
-  schema: 'dbo',
-  freezeTableName: true
-})
-
-UnapCities.hasMany(UnapUsers, { foreignKey: 'id_city' })
-UnapUsers.belongsTo(UnapCities, {
-  foreignKey: { name: 'id_city', allowNull: false }
-})
 
 export {
   Users,
   Roles,
   UserRoles,
   UnapUsers,
-  UnapCities,
-  Password
+  Password,
+  Location
 }
