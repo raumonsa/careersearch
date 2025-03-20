@@ -1,5 +1,5 @@
 import {
-  Users, UserRoles, Roles, UnapUsers, Location, Password
+  Users, UserRoles, Roles, UnapUsers, Location, Password, WhatToStudy
 } from '../../models/users/users.js'
 import {
   Features, Modules, Permission
@@ -94,6 +94,36 @@ const getUsers = async (req, res, next) => {
   }
 }
 
+const getUserFirstStage = async (req, res, next) => {
+  const {email} = req.params
+
+  try {
+    const user = await Users.findOne({
+        where: {email: email},
+        attributes: ["id_usuario", "nombre", "apellido", "email", "telefono", "fecha_nacimiento", "genero" ]
+      })
+
+    if(!user){
+      return res.status(HttpStatusCode.NOT_FOUND).json({
+        message: 'Usuario no encontrado',
+        success: false
+  
+      })
+    }
+    const pass = await Password.findOne({
+      where: {id_usuario: user.id_usuario},
+      attributes: ["pass", "pass2"]
+    })
+
+    res.status(HttpStatusCode.OK).json({
+      message: 'Fetched User successfully.',
+      data: {user, pass}
+  })
+  } catch (error) {
+      errorHandler(error, req, res, next)
+  }
+}
+
 const getPasswords = async (req, res, next) => {
   const page = parseInt(req.query.page) || DEFAULT_PAGE
   const perPage = req.query.per_page ? parseInt(req.query.per_page) : ITEMS_PER_PAGE
@@ -155,9 +185,9 @@ const getLocations = async(req, res, next) => {
 const createUser = async (req, res, next) => {
   const { nombre, apellido, email, telefono, fecha_nacimiento, genero, pass, pass2 } = req.body;
   try {
-    //Encriptar contraseñas
-    const hashedPassword = await bcrypt.hash(pass, 10);
-    const hashedPassword2 = await bcrypt.hash(pass2, 10);
+    // //Encriptar contraseñas
+    // const hashedPassword = await bcrypt.hash(pass, 10);
+    // const hashedPassword2 = await bcrypt.hash(pass2, 10);
 
     if(!nombre || !apellido || !email || !telefono || !fecha_nacimiento || !genero  || !pass || !pass2){
       return res.status(HttpStatusCode.NOT_FOUND).json({
@@ -182,8 +212,8 @@ const createUser = async (req, res, next) => {
         // Crear la contraseña asociada al usuario
         await Password.create({
           id_usuario: nuevoUsuario.id_usuario,
-          pass: hashedPassword,
-          pass2: hashedPassword2
+          pass: pass,
+          pass2: pass2
         });
 
         res.status(HttpStatusCode.OK).json(
@@ -241,6 +271,86 @@ const addLocation = async (req, res, next) => {
   }catch (error){
     errorHandler(error, req, res, next)
 
+  }
+}
+
+const whatToStudy = async (req, res, next) => {
+  
+  const { email } = req.params;
+  const {sabes_estudiar} = req.body;
+
+  try {
+    
+    const user= await Users.findOne({
+      where: {email: email}
+    })
+
+    if(!user){
+      return res.status(HttpStatusCode.NOT_FOUND).json({
+        message: 'Usuario no encontrado',
+        success: false
+    })
+    }
+    const whatToStudy= await WhatToStudy.findOne({
+      where: {id_usuario: user.id_usuario}
+    })
+    if(!whatToStudy){
+      await WhatToStudy.create({
+        id_usuario: user.id_usuario,
+        sabes_estudiar: sabes_estudiar
+      });
+
+      res.status(HttpStatusCode.OK).json({ 
+        success: true,
+        message: "Usuario sabe que estudiar creado",
+      });
+    } 
+    
+
+  } catch (error) {
+    errorHandler(error, req, res, next)
+    
+  }
+}
+
+const whatToStudyUpdate = async ( req, res, next) => {
+  const { email } = req.params;
+  const {sabes_estudiar} = req.body;
+
+  try {
+    
+    const user= await Users.findOne({
+      where: {email: email}
+    })
+
+    if(!user){
+      return res.status(HttpStatusCode.NOT_FOUND).json({
+        message: 'Usuario no encontrado',
+        success: false
+    })
+    }
+    const whatToStudy= await WhatToStudy.findOne({
+      where: {id_usuario: user.id_usuario}
+    })
+    if(!whatToStudy){
+      return res.status(HttpStatusCode.NOT_FOUND).json({
+        message: 'No encontrado',
+        success: false
+    })
+    } 
+
+    await whatToStudy.update({
+      sabes_estudiar: sabes_estudiar,
+    })
+
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      message: "Usuario sabe que estudiar actualizado",
+      data: whatToStudy 
+    });
+
+  } catch (error) {
+    errorHandler(error, req, res, next)
   }
 }
 
@@ -809,5 +919,8 @@ export {
   getPasswords,
   createUser,
   getLocations,
-  addLocation
+  addLocation,
+  whatToStudy,
+  whatToStudyUpdate,
+  getUserFirstStage
 }

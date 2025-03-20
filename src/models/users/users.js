@@ -88,6 +88,27 @@ Location.hasMany(Users, { foreignKey: 'id_ciudad', sourceKey: 'id_ciudad'
 Users.belongsTo(Location, {foreignKey: 'id_ciudad',  targetKey: 'id_ciudad'   
 });
 
+const WhatToStudy = sequelize.define('sabes_que_estudiar', {
+  id_usuario:{
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true,
+    references:{
+      model: Users,
+      key: 'id_usuario'
+    }
+  },
+  sabes_estudiar:{
+    type: DataTypes.INTEGER,
+    allowNull: true
+  }
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
 const Password = sequelize.define('usuarios_pii_data', {
   id_usuario:{
     type: DataTypes.INTEGER,
@@ -218,5 +239,6 @@ export {
   UserRoles,
   UnapUsers,
   Password,
-  Location
+  Location,
+  WhatToStudy
 }
