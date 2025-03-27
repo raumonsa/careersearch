@@ -1,5 +1,10 @@
 import {
-  Users, UserRoles, Roles, UnapUsers, Location, Password, WhatToStudy
+  Users, UserRoles, Roles, Location, Password, WhatToStudy,
+  Area_Carrera,
+  Area_Interes,
+  Maestra_Carreras,
+  Segunda_Alternativa,
+  PuntajesUsuario
 } from '../../models/users/users.js'
 import {
   Features, Modules, Permission
@@ -107,7 +112,6 @@ const getUserFirstStage = async (req, res, next) => {
       return res.status(HttpStatusCode.NOT_FOUND).json({
         message: 'Usuario no encontrado',
         success: false
-  
       })
     }
     const pass = await Password.findOne({
@@ -182,13 +186,12 @@ const getLocations = async(req, res, next) => {
   }
 }
 
-const createUser = async (req, res, next) => {
+const createUser = async (req, res) => {
   const { nombre, apellido, email, telefono, fecha_nacimiento, genero, pass, pass2 } = req.body;
   try {
     // //Encriptar contraseñas
     // const hashedPassword = await bcrypt.hash(pass, 10);
     // const hashedPassword2 = await bcrypt.hash(pass2, 10);
-
     if(!nombre || !apellido || !email || !telefono || !fecha_nacimiento || !genero  || !pass || !pass2){
       return res.status(HttpStatusCode.NOT_FOUND).json({
         message: 'Todos los datos son obligatorios',
@@ -200,32 +203,32 @@ const createUser = async (req, res, next) => {
         success: false
       });
     }
-      // Crear el usuario
-        const nuevoUsuario = await Users.create({
-          nombre,
-          apellido,
-          email,
-          telefono,
-          fecha_nacimiento,
-          genero,
-        });
-        // Crear la contraseña asociada al usuario
-        await Password.create({
-          id_usuario: nuevoUsuario.id_usuario,
-          pass: pass,
-          pass2: pass2
-        });
+    // Crear el usuario
+      const nuevoUsuario = await Users.create({
+        nombre,
+        apellido,
+        email,
+        telefono,
+        fecha_nacimiento,
+        genero,
+      });
+      // Crear la contraseña asociada al usuario
+      await Password.create({
+        id_usuario: nuevoUsuario.id_usuario,
+        pass: pass,
+        pass2: pass2
+      });
 
-        res.status(HttpStatusCode.OK).json(
-          { mensaje: 'Cuenta creada exitosamente', 
-            usuario: nuevoUsuario 
-          });
-    }catch (error) {
-      errorHandler(error, req, res, next)
-  }
+      res.status(HttpStatusCode.OK).json(
+        { mensaje: 'Cuenta creada exitosamente', 
+          usuario: nuevoUsuario 
+        });
+  }catch (error) {
+    errorHandler(error, req, res)
+}
 }
 
-const addLocation = async (req, res, next) => {
+const addLocation = async (req, res) => {
   const { email } = req.params;
   const {nombre_ciudad} = req.body;
 
@@ -234,10 +237,9 @@ const addLocation = async (req, res, next) => {
       return res.status(HttpStatusCode.BAD_REQUEST).json({
         message: 'El Campo nombre_ciudad es obligatorio',
         success: false
-    })
-  }
-  const user = await Users.findOne({
-     where: { email: email } });
+      })
+    }
+    const user = await findUserByEmail(email)
 
     if (!user) {
       return res.status(HttpStatusCode.NOT_FOUND).json({ 
@@ -269,21 +271,18 @@ const addLocation = async (req, res, next) => {
     });
 
   }catch (error){
-    errorHandler(error, req, res, next)
+    errorHandler(error, req, res)
 
   }
 }
 
-const whatToStudy = async (req, res, next) => {
-  
+const whatToStudy = async (req, res) => { 
+
   const { email } = req.params;
   const {sabes_estudiar} = req.body;
 
   try {
-    
-    const user= await Users.findOne({
-      where: {email: email}
-    })
+    const user = await findUserByEmail(email)
 
     if(!user){
       return res.status(HttpStatusCode.NOT_FOUND).json({
@@ -299,91 +298,217 @@ const whatToStudy = async (req, res, next) => {
         id_usuario: user.id_usuario,
         sabes_estudiar: sabes_estudiar
       });
-
-      res.status(HttpStatusCode.OK).json({ 
+      return res.status(HttpStatusCode.OK).json({ 
         success: true,
         message: "Usuario sabe que estudiar creado",
       });
     } 
+    await whatToStudy.update({
+      sabes_estudiar: sabes_estudiar
+    });
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      message: "Sabe que estudiar actualizado",
+    });
     
-
   } catch (error) {
-    errorHandler(error, req, res, next)
-    
+    errorHandler(error, req, res)
   }
 }
 
-const whatToStudyUpdate = async ( req, res, next) => {
-  const { email } = req.params;
-  const {sabes_estudiar} = req.body;
+const findUserByEmail = async (email) => {
+  return await Users.findOne({where: {email}})
+}
+const findCareer = async (id_carrera, id_area_carrera) => {
+  return await Maestra_Carreras.findOne({where: {id_carrera, id_area_carrera} })
+}
+const interestArea = async (id_usuario, id_carrera, id_area_carrera) => {
+  return await Area_Interes.findOne({where: {id_usuario, id_carrera, id_area_carrera} })
+}
+
+const academicPreferences = async (req, res) => {
+  const {email} = req.params
+  const {region_preferencia, id_tipo_institucion, id_area_carrera, id_carrera} = req.body
 
   try {
-    
-    const user= await Users.findOne({
-      where: {email: email}
-    })
-
-    if(!user){
-      return res.status(HttpStatusCode.NOT_FOUND).json({
-        message: 'Usuario no encontrado',
-        success: false
-    })
+    if(!region_preferencia || !id_tipo_institucion || !id_area_carrera || !id_carrera){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+        success: false,
+        message: "Los campos id_carrera, id_area_carrera, region_preferencia y tipo_institucion son obligatorios",
+      });
     }
-    const whatToStudy= await WhatToStudy.findOne({
-      where: {id_usuario: user.id_usuario}
+    const user = await findUserByEmail(email)
+    if( !user){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Usuario no encontrado '
+      }); 
+    }
+    const region = await Location.findOne({
+      where: {nombre_region: region_preferencia}
     })
-    if(!whatToStudy){
-      return res.status(HttpStatusCode.NOT_FOUND).json({
-        message: 'No encontrado',
-        success: false
+    if( !region){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Region no encontrada '
+      }); 
+    }
+    const tipo_institucion = await Maestra_Carreras.findOne({
+      where: {id_tipo_institucion: id_tipo_institucion}
     })
-    } 
+    if( !tipo_institucion){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Tipo de Institucion no encontrada '
+      }); 
+    }
+    const carrera = await findCareer(id_carrera, id_area_carrera)
 
-    await whatToStudy.update({
-      sabes_estudiar: sabes_estudiar,
+    if( !carrera){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Carrera no encontrada '
+      }); 
+    }
+    const area_interes = await interestArea(user.id_usuario, id_carrera, id_area_carrera )
+    if(!area_interes){
+      const newAreaInteres = await Area_Interes.create({
+        id_usuario: user.id_usuario,
+        id_carrera: carrera.id_carrera,
+        id_area_carrera: carrera.id_area_carrera
+      })
+    }
+    await user.update({
+      id_region_preferencia: region.id_region,
+      id_tipo_institucion: id_tipo_institucion
     })
 
     res.status(HttpStatusCode.OK).json({ 
       success: true,
-      message: "Usuario sabe que estudiar actualizado",
-      data: whatToStudy 
+      message: "Area de interes creada",
+      data: user , area_interes
     });
 
   } catch (error) {
-    errorHandler(error, req, res, next)
+    errorHandler(error, req, res)
   }
 }
 
-const getUnappUsers = async (req, res, next) => {
-  const page = parseInt(req.query.page) || DEFAULT_PAGE
-  const perPage = req.query.per_page ? parseInt(req.query.per_page) : ITEMS_PER_PAGE
+const hasSecondChoice = async (req, res) => {
+  const {email} = req.params
+  const {second_choice, id_area_carrera, id_carrera} = req.body
 
   try {
-    const include = [
-      {
-        model: UnapCities,
-        required: true,
-        attributes: ['id_city', 'city_name']
-      }
-    ]
-    const { count, rows } = await UnapUsers.findAndCountAll(
-      {
-        distinct: true,
-        limit: perPage,
-        include,
-        attributes: ['id_user', 'name', 'last_name', 'gender', 'birthdate', 'email', 'phone_number', 'password', 'registration_date', 'update_info', 'last_login'],
-        offset: (page - 1) * perPage
-      })
+    const user = await findUserByEmail(email)
+    if( !user){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Usuario no encontrado '
+      }); 
+    }
+    
+    if(!second_choice){
+        await Segunda_Alternativa.create({
+          id_usuario: user.id_usuario,
+          segunda_alternativa: second_choice
+        })
+      return res.status(HttpStatusCode.OK).json({ 
+        success: true,
+        message: "Usuario no tiene segunda alternativa"
+      });
+    } 
+    if(!id_area_carrera || !id_carrera){
+      
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+      success: false,
+      message: "Los campos id_carrera y area de interes son obligatorios",
+    });
+    }
+    
+    const carrera = await findCareer(id_carrera, id_area_carrera,)
+    if( !carrera){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Carrera no encontrada '
+      }); 
+    }
+    const area_interes = await interestArea(user.id_usuario, id_carrera, id_area_carrera)
+    if(area_interes){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+        success: false,
+        message: "Area de Interes ya existe",
+      });
+    }
 
-    res.status(HttpStatusCode.OK).json({
-      message: 'Fetched UnapUsers successfully.',
-      results: rows,
-      next: (perPage * page < count && perPage > 0) ? page + 1 : null,
-      previous: page > 1 ? page - 1 : null,
-      count
+    const newAreaInteres = await Area_Interes.create({
+      id_usuario: user.id_usuario,
+      id_carrera: carrera.id_carrera,
+      id_area_carrera: carrera.id_area_carrera
     })
+
+    await Segunda_Alternativa.create({
+      id_usuario: user.id_usuario,
+      segunda_alternativa: second_choice
+    })
+
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      message: "Segunda alternativa de area de interes creada",
+      data: user , newAreaInteres
+    });
+    
   } catch (error) {
-    errorHandler(error, req, res, next)
+    errorHandler(error, req, res)
+  }
+}
+
+const userScores = async (req, res ) => {
+  const {email} = req.params;
+  const {mat, mat2, leng, ciencias, historia, ranking, nem} = req.body
+  try {
+    const user = await Users.findOne({
+      where: {email:email}
+    })
+    if(!user){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Usuario no encontrado '
+      }); 
+    }
+    
+    if(!mat|| !mat2 || !leng|| !ciencias|| !historia|| !ranking|| !nem){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+        success: true,
+        message: "Todos los campos de puntaje son obligatorios"
+      });
+    }
+
+    if ([mat, mat2,  leng, ciencias, historia, ranking, nem].some(v => v < 350 || v > 1000)) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+        success: false,
+        message: 'Los puntajes no pueden ser menores que 100 o mayores que 1000 '
+      }); 
+    }
+
+    const newScores = await PuntajesUsuario.create({
+      id_usuario: user.id_usuario,
+      matematica1: mat,
+      matematica2: mat2,
+      lenguaje: leng,
+      ciencias: ciencias,
+      historia: historia,
+      ranking: ranking,
+      nem: nem
+    })
+
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      message: "Puntajes registrados con exito",
+      data: newScores  
+    });
+
+  } catch (error) {
+    errorHandler(error, req, res)  
   }
 }
 
@@ -915,12 +1040,13 @@ export {
   postUser,
   postRolePermission,
   postRoles,
-  getUnappUsers,
   getPasswords,
   createUser,
   getLocations,
   addLocation,
   whatToStudy,
-  whatToStudyUpdate,
-  getUserFirstStage
+  getUserFirstStage,
+  academicPreferences,
+  hasSecondChoice,
+  userScores
 }

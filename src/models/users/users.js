@@ -22,6 +22,74 @@ const Location = sequelize.define('zona_geografica', {
   freezeTableName: true
 })
 
+const Area_Carrera = sequelize.define('areas_carreras', {
+  id_area_carrera:{
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true
+  },
+  nombre_area: {
+    type: DataTypes.STRING(256),
+    allowNull: false
+  },
+
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
+const Maestra_Carreras = sequelize.define('maestra_carreras', {
+  id_carrera: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true
+  },
+  nombre_carrera: {
+    type: DataTypes.STRING(100),
+    allowNull: false
+  },
+  id_area_carrera: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references:{
+      model: Area_Carrera,
+      key: 'id_area_carrera'
+    }
+  },
+  id_institucion: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  id_institucion: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+  },
+  id_tipo_institucion: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  region_sede: {
+    type: DataTypes.STRING(100),
+    allowNull: false,
+  },
+  comuna_sede: {
+    type: DataTypes.STRING(100),
+    allowNull: false,
+  }
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
+Area_Carrera.hasMany(Maestra_Carreras, { foreignKey: "id_area_carrera"});
+Maestra_Carreras.belongsTo(Area_Carrera, {
+  foreignKey: { name: 'id_area_carrera', allowNull: false } 
+});
+
 const Users = sequelize.define('usuarios_registrados', {
   id_usuario: {
     type: DataTypes.INTEGER,
@@ -88,6 +156,93 @@ Location.hasMany(Users, { foreignKey: 'id_ciudad', sourceKey: 'id_ciudad'
 Users.belongsTo(Location, {foreignKey: 'id_ciudad',  targetKey: 'id_ciudad'   
 });
 
+const PuntajesUsuario = sequelize.define('usuarios_puntaje', {
+  id_usuario:{
+    type: DataTypes.INTEGER,
+    autoIncrement:true,
+    allowNull: false,
+    primaryKey: true,
+    references:{
+      model: Users,
+      key: 'id_usuario'
+    }
+  },
+  nem: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  ranking: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  lenguaje: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  matematica1: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  matematica2: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  ciencias: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  historia: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+}) 
+
+const Area_Interes = sequelize.define('usuario_carrera_interes', {
+  id_usuario:{
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    primaryKey: true,
+    references:{
+      model: Users,
+      key: 'id_usuario'
+    }
+  },
+  id_carrera:{
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references:{
+      model: Maestra_Carreras,
+      key: 'id_carrera'
+    }
+  },
+  id_area_carrera:{
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references:{
+      model: Area_Carrera,
+      key: 'id_area_carrera'
+    }
+  },
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
+Area_Interes.belongsTo(Maestra_Carreras, { 
+  foreignKey: 'id_carrera', 
+  targetKey: 'id_carrera' 
+});
+
+Area_Interes.belongsTo(Area_Carrera, { 
+  foreignKey: 'id_area_carrera', 
+  targetKey: 'id_area_carrera' 
+});
+
 const WhatToStudy = sequelize.define('sabes_que_estudiar', {
   id_usuario:{
     type: DataTypes.INTEGER,
@@ -100,7 +255,28 @@ const WhatToStudy = sequelize.define('sabes_que_estudiar', {
     }
   },
   sabes_estudiar:{
+    type: DataTypes.BOOLEAN,
+    allowNull: true
+  }
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
+const Segunda_Alternativa = sequelize.define('segunda_alternativa_acad', {
+  id_usuario:{
     type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true,
+    references:{
+      model: Users,
+      key: 'id_usuario'
+    }
+  },
+  segunda_alternativa: {
+    type: DataTypes.BOOLEAN,
     allowNull: true
   }
 }, {
@@ -188,57 +364,16 @@ UserRoles.belongsTo(Roles, {
   foreignKey: { name: 'id_role', allowNull: false }
 })
 
-const UnapUsers = sequelize.define('unap_users', {
-  id_user: {
-    type: DataTypes.INTEGER,
-    autoIncrement: true,
-    allowNull: false,
-    primaryKey: true
-  },
-  name: {
-    type: DataTypes.STRING(255),
-    allowNull: false
-  },
-  last_name: {
-    type: DataTypes.STRING(255)
-  },
-  gender: {
-    type: DataTypes.STRING(30)
-  },
-  birthdate: {
-    type: DataTypes.DATE
-  },
-  email: {
-    type: DataTypes.STRING(255),
-    allowNull: false
-  },
-  phone_number: {
-    type: DataTypes.STRING(15)
-  },
-  password: {
-    type: DataTypes.STRING(10)
-  },
-  registration_date: {
-    type: DataTypes.DATE
-  },
-  update_info: {
-    type: DataTypes.DATE
-  },
-  last_login: {
-    type: DataTypes.DATE
-  }
-}, {
-  schema: 'dbo',
-  freezeTableName: true
-})
-
-
 export {
   Users,
   Roles,
   UserRoles,
-  UnapUsers,
   Password,
   Location,
-  WhatToStudy
+  WhatToStudy,
+  Area_Carrera,
+  Maestra_Carreras,
+  Area_Interes,
+  Segunda_Alternativa,
+  PuntajesUsuario
 }
