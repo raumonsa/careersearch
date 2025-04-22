@@ -63,11 +63,15 @@ const Maestra_Carreras = sequelize.define('maestra_carreras', {
     type: DataTypes.INTEGER,
     allowNull: true,
   },
-  id_institucion: {
+  nombre_institucion: {
     type: DataTypes.STRING(100),
     allowNull: true,
   },
   id_tipo_institucion: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  region_sede_id: {
     type: DataTypes.INTEGER,
     allowNull: false,
   },
@@ -243,6 +247,307 @@ Area_Interes.belongsTo(Area_Carrera, {
   targetKey: 'id_area_carrera' 
 });
 
+const Info_Instituciones = sequelize.define('info_instituciones',{
+  id_institucion:{
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true,
+  },
+  tipo_institucion:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  },
+  url_logo:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  },
+  url_portada:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  },
+  url_web:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  },
+},{
+  schema: 'cs',
+  freezeTableName: true,
+})
+
+const Info_Carreras = sequelize.define('info_carreras', {
+  id_carrera:{
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true,
+  },
+  id_institucion:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references:{
+      model: Info_Instituciones,
+      key: 'id_institucion'
+    }
+  },
+  id_tipo_institucion: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  }, 
+  nombre_institucion:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  },
+  carrera_acreditada:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  }, 
+  valor_matricula:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  valor_arancel:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  duracion_carrera_semestres: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  nivel_global:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  }, 
+  tipo_plan_carrera:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  }, 
+  modalidad:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  }, 
+  jornada:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  },
+  comuna_sede:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  },
+  region_sede:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  },
+  req_nem:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  req_ranking:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  req_lenguaje:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  req_matematica1:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  req_matematica2:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  req_ciencias:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  req_historia:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  vac_1er: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  vac_2do: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  pond_min_postulacion: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  primer_matriculado:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  ultimo_matriculado:{
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  }, 
+  anio_data: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
+Info_Instituciones.hasMany(Info_Carreras, {
+  foreignKey: 'id_institucion'
+});
+Info_Carreras.belongsTo(Info_Instituciones, {
+  foreignKey: 'id_institucion'
+})
+
+const Simulaciones = sequelize.define('carreras_simulacion',{
+  id_simulacion:{
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true,
+  },
+  id_usuario:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  id_carrera:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references:{
+      model: Info_Carreras,
+      key: 'id_carrera'
+    }
+  },
+  id_institucion:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  puntaje_usuario:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  cumple:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  }
+},{
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
+Info_Carreras.hasMany(Simulaciones, {
+  foreignKey: 'id_carrera'
+});
+Simulaciones.belongsTo(Info_Carreras, {
+  foreignKey: 'id_carrera'
+})
+
+const InteresPersonal = sequelize.define('maestra_interes_personal',{
+  
+  id_interes_personal:{
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    allowNull: true,
+  },
+  nombre_interes:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  }
+},{
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
+const InteresAcademico = sequelize.define('maestra_interes_academico',{
+  
+  id_interes_academico:{
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    allowNull: true,
+  },
+  nombre_interes:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  }
+},{
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
+const InteresesUsuario = sequelize.define('usuarios_intereses',{
+  id: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true
+  },
+  id_usuario:{
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references:{
+        model: Users,
+        key: 'id_usuario'
+      }
+    },
+  ip_1:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  ip_2:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  ip_3:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  ip_4:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  ia_1:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  ia_2:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  ia_3:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  ia_4:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  }
+},{
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
+
+Users.hasMany(InteresesUsuario, {
+  foreignKey: 'id_usuario'
+});
+InteresesUsuario.belongsTo(Users, {
+  foreignKey: 'id_usuario'
+})
+InteresesUsuario.hasMany(InteresPersonal, {
+  foreignKey: 'id_interes_personal'
+});
+InteresesUsuario.hasMany(InteresAcademico, {
+  foreignKey: 'id_interes_academico'
+});
+
+
 const WhatToStudy = sequelize.define('sabes_que_estudiar', {
   id_usuario:{
     type: DataTypes.INTEGER,
@@ -375,5 +680,11 @@ export {
   Maestra_Carreras,
   Area_Interes,
   Segunda_Alternativa,
-  PuntajesUsuario
+  PuntajesUsuario,
+  Info_Instituciones,
+  Info_Carreras,
+  Simulaciones,
+  InteresesUsuario,
+  InteresPersonal,
+  InteresAcademico
 }

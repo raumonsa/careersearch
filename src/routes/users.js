@@ -4,13 +4,21 @@ import {
   getUserFirstStage,
   academicPreferences,
   hasSecondChoice,
-  userScores
+  userScores,
+  calculateScore,
+  getScores,
+  getUserProfileData,
+  getCareers,
+  getSimulations,
+  setInterests,
+  getHomeCareers
 } from '../controllers/users/users.js'
 
 const router = express.Router()
 
 const baseUrl = '/users'
 router.get(`${baseUrl}`, getUsers)
+router.get(`${baseUrl}/profile/:email`, getUserProfileData)
 router.get(`${baseUrl}/first/:email`, getUserFirstStage)
 router.post(`${baseUrl}/create`, createUser)
 router.get(`${baseUrl}/users-roles`, getUserRoles)
@@ -26,6 +34,13 @@ router.put(`${baseUrl}/add-academic-preferences/:email`, academicPreferences)
 router.put(`${baseUrl}/add-second-academic-preferences/:email`, hasSecondChoice)
 router.put(`${baseUrl}/what-to-study/:email`, whatToStudy)
 router.post(`${baseUrl}/scores/:email`, userScores)
+router.get(`${baseUrl}/scores/:email`, getScores)
+router.post(`${baseUrl}/home/:email`, calculateScore )
+router.get(`${baseUrl}/careers/:email`, getCareers )
+router.get(`${baseUrl}/simulations/:email`, getSimulations )
+router.get(`${baseUrl}/homecareers/:email`, getHomeCareers )
+router.post(`${baseUrl}/interests/:email`, setInterests )
+
 
 
 const users = router

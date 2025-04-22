@@ -4,7 +4,12 @@ import {
   Area_Interes,
   Maestra_Carreras,
   Segunda_Alternativa,
-  PuntajesUsuario
+  PuntajesUsuario,
+  Info_Carreras,
+  Simulaciones,
+  InteresesUsuario,
+  InteresPersonal,
+  InteresAcademico
 } from '../../models/users/users.js'
 import {
   Features, Modules, Permission
@@ -16,7 +21,7 @@ import HttpStatusCode from '../../util/http-status-code.js'
 import { errorHandler } from '../../util/error-handler.js'
 import jwt from 'jsonwebtoken'
 import { sequelize } from '../../util/database.js'
-// import { Op, Sequelize } from 'sequelize'
+import { Op, Sequelize } from 'sequelize'
 // const moment = require('moment')
 import moment from 'moment'
 import bcrypt from 'bcryptjs';
@@ -24,7 +29,7 @@ import bcrypt from 'bcryptjs';
 const dict = { á: 'a', Á: 'A', é: 'e', É: 'E', ó: 'o', Ó: 'O', í: 'i', Í: 'I', ñ: 'n', Ñ: 'N', ü: 'u' }
 const JwtSecret = 'UnappKey2024'
 
-const ITEMS_PER_PAGE = 20
+const ITEMS_PER_PAGE = 5
 const DEFAULT_PAGE = 1
 
 const getUsers = async (req, res, next) => {
@@ -320,7 +325,7 @@ const findUserByEmail = async (email) => {
   return await Users.findOne({where: {email}})
 }
 const findCareer = async (id_carrera, id_area_carrera) => {
-  return await Maestra_Carreras.findOne({where: {id_carrera, id_area_carrera} })
+  return await Maestra_Carreras.findAll({where: {id_carrera, id_area_carrera} })
 }
 const interestArea = async (id_usuario, id_carrera, id_area_carrera) => {
   return await Area_Interes.findOne({where: {id_usuario, id_carrera, id_area_carrera} })
@@ -509,6 +514,346 @@ const userScores = async (req, res ) => {
 
   } catch (error) {
     errorHandler(error, req, res)  
+  }
+}
+
+const calculateScore = async (req,res) => {
+  const { email } = req.params;
+
+  try {
+    const user = await findUserByEmail(email)
+    if( !user){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Usuario no encontrado '
+      }); 
+    }
+    const userScores = await PuntajesUsuario.findOne({
+      where: {id_usuario: user.id_usuario},
+      attributes: ["id_usuario", "nem", "ranking","lenguaje", "matematica1", "matematica2", "ciencias", "historia" ]})
+
+    if(!userScores){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'El usuario no tiene puntajes registrados'
+      }); 
+    }
+    const interestCareer = await Area_Interes.findAll({
+      where: {id_usuario: user.id_usuario}})
+      if(!interestCareer){
+        return res.status(HttpStatusCode.NOT_FOUND).json({ 
+          success: false,
+          message: 'El usuario no tiene intereses registrados'
+        }); 
+      }
+      
+      const simulaciones = []
+      
+      for ( let i = 0; i < interestCareer.length; i++){
+        const masterCareer = await Maestra_Carreras.findAll({
+          where:{id_carrera: interestCareer[i].id_carrera, region_sede_id: user.id_region_preferencia, id_tipo_institucion: 1}
+        })
+
+          for ( let mc = 0; mc < masterCareer.length; mc++){
+            const infoCareer = await Info_Carreras.findAll({
+              where: {id_carrera: masterCareer[mc].id_carrera, region_sede: masterCareer[mc].region_sede}
+            })
+              if(!infoCareer || infoCareer.length == 0){
+                return res.status(HttpStatusCode.NOT_FOUND).json({ 
+                  success: false,
+                  message: 'Carrera no encontrada'
+                }); 
+              }  
+            let cumple = 'no cumple';
+            let puntaje = 0
+            puntaje = userScores.ranking * infoCareer[mc].req_ranking + userScores.nem * infoCareer[mc].req_nem + userScores.lenguaje * infoCareer[mc].req_lenguaje + userScores.matematica1 * infoCareer[mc].req_matematica1 
+            + userScores.matematica2 * infoCareer[mc].req_matematica2 +  userScores.ciencias * infoCareer[mc].req_ciencias + userScores.historia * infoCareer[mc].req_historia
+            let calculoPorc = (puntaje/infoCareer[mc].ultimo_matriculado)*100
+            if(puntaje >= infoCareer[mc].ultimo_matriculado){
+              calculoPorc = 100
+              cumple= 'cumple'
+
+            }
+            const newSimulación = await Simulaciones.create({
+              id_usuario: user.id_usuario,
+              id_carrera: infoCareer[mc].id_carrera,
+              id_institucion: infoCareer[mc].id_institucion,
+              puntaje_usuario: puntaje,
+              cumple: cumple
+            })
+
+            simulaciones.push({ 
+              nombreCarrera: masterCareer.nombre_carrera,
+              nombreInstitucion: infoCareer[mc].nombre_institucion,
+              porcentajeAceptacion: Math.trunc(calculoPorc)+'%',
+              puntajeSimulacion: puntaje,
+              porcFaltante: (100 - Math.trunc(calculoPorc))+'%'});
+          }
+      }
+
+      res.status(HttpStatusCode.OK).json({ 
+        success: true,
+        data: simulaciones
+      });
+  } catch (error) {
+    errorHandler(error, req,res)
+  }
+
+}
+
+const getScores = async (req, res) => {
+  const {email} = req.params
+
+  try {
+
+    const user = await findUserByEmail(email)
+    if(!user){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Usuario no encontrado '
+      }); 
+    }
+    const userScores = await PuntajesUsuario.findOne({
+      where: {id_usuario: user.id_usuario},
+      attributes: ["nem", "ranking","lenguaje", "matematica1", "matematica2", "ciencias", "historia" ]})
+
+    if(!userScores){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'El usuario no tiene puntajes registrados'
+      }); 
+    }
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      data: userScores
+    })
+    
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const getUserProfileData = async (req,res) => {
+  const {email} = req.params
+
+  try {
+    const user = await Users.findOne({
+      where: {email: email},
+      attributes:["nombre", "apellido", "email", "telefono", "fecha_nacimiento", "genero", "id_ciudad", "id_region"]
+    })
+    if(!user){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Usuario no encontrado '
+      }); 
+    }
+    const location = await Location.findOne({
+      where: {id_ciudad: user.id_ciudad}
+    })
+    if(!location){
+      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        success: false,
+        message: 'Usuario no tiene información de ubicacion '
+      }); 
+    }
+
+    const userData = {
+      name: user.nombre+user.apellido,
+      email: user.email,
+      phone: user.telefono,
+      birthDate: user.fecha_nacimiento,
+      genre: user.genero,
+      city: location.nombre_ciudad,
+      region: location.nombre_region
+    }
+
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      data: userData
+    })
+    
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const getCareers = async (req, res) => {
+  const { email } = req.params;
+
+  try {
+    const user = await findUserByEmail(email);
+    if (!user) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Usuario no encontrado' });
+
+    const interests = await Area_Interes.findAll({ where: { id_usuario: user.id_usuario } });
+    if (!interests.length) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'El usuario no tiene intereses registrados' });
+
+    const [location, ...careersData] = await Promise.all([
+      Location.findOne({ where: { id_region: user.id_region } }),
+      ...interests.map(async ({ id_area_carrera, id_carrera }) => {
+        const [area, carrera] = await Promise.all([
+          Area_Carrera.findOne({ where: { id_area_carrera } }),
+          Maestra_Carreras.findOne({ where: { id_carrera } }),
+        ]);
+        return { area: area?.nombre_area, nombreCarrera: carrera?.nombre_carrera };
+      }),
+    ]);
+
+    const institucion = ['Universidad', 'Instituto', 'CFT'][user.id_tipo_institucion - 1];
+
+    const data = {
+      region: location?.nombre_region,
+      institucion,
+      ...careersData[0],
+      ...(careersData[1] && { area2: careersData[1].area, nombreCarrera2: careersData[1].nombreCarrera }),
+    };
+
+    res.status(HttpStatusCode.OK).json({ success: true, data });
+  } catch (error) {
+    errorHandler(error, req, res);
+  }
+};
+
+const getSimulations = async (req , res) => {
+
+  const {email} = req.params;
+
+  try {
+
+    const user = await findUserByEmail(email);
+    if (!user) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Usuario no encontrado' });
+
+    const simulations = await Simulaciones.findAll({
+      where: {id_usuario : user.id_usuario}
+    })
+    if (!simulations) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Usuario no tiene simulaciones registradas' });
+
+    res.status(HttpStatusCode.OK).json({ success: true, simulations });
+    
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const setInterests = async (req, res) => {
+  const {email} = req.params;
+  const {ip1, ip2, ip3, ip4, ia1, ia2, ia3,ia4} = req.body;
+  const ips = [ip1, ip2, ip3, ip4]
+  const ias = [ia1, ia2, ia3,ia4]
+
+  const ipUniques = new Set(ips).size === ips.length;
+  const iaUniques = new Set(ias).size === ias.length;
+
+  try {
+    const user = await findUserByEmail(email);
+    if (!user) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Usuario no encontrado' });
+
+    const interesUser = await InteresesUsuario.findOne({
+      where: {id_usuario : user.id_usuario}
+    })
+    if (interesUser) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario ya tiene sus intereses registrados' });
+
+    
+    const interestPers = await InteresPersonal.findAll({
+      where: {
+        id_interes_personal: {
+          [Op.in]: ips 
+        }
+      }
+    });
+    if(interestPers.length < ips.length) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Uno o mas Intereses Personales no fueron encontrados o estan duplicados' });
+
+    const interestAcad = await InteresAcademico.findAll({
+      where: {
+        id_interes_academico: {
+          [Op.in]: ias 
+        }
+      }
+    })
+    if(interestAcad.length < ias.length) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Uno o mas Intereses Academicos no fueron encontrados o estan duplicados' });
+
+    const newInterest = await InteresesUsuario.create({
+      id_usuario: user.id_usuario,
+      ip_1: ip1,
+      ip_2: ip2,
+      ip_3: ip3,
+      ip_4: ip4,
+      ia_1: ia1,
+      ia_2: ia2,
+      ia_3: ia3,
+      ia_4: ia4,
+    })
+    res.status(HttpStatusCode.OK).json({ success: true, newInterest });
+
+    
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const getHomeCareers = async (req, res) => {
+  const page = parseInt(req.query.page) || DEFAULT_PAGE
+  const perPage = req.query.per_page ? parseInt(req.query.per_page): ITEMS_PER_PAGE
+  const {email}= req.params
+
+  try {
+
+    const user = await findUserByEmail(email);
+    if (!user) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Usuario no encontrado' });
+    
+    const interestCareer = await Area_Interes.findAll({
+      where: {id_usuario: user.id_usuario}})
+      if(!interestCareer){
+        return res.status(HttpStatusCode.NOT_FOUND).json({ 
+          success: false,
+          message: 'El usuario no tiene intereses registrados'
+        }); 
+      }
+   
+      const simulaciones = []
+      for ( let i = 0; i < interestCareer.length; i++){
+        const masterCareer = await Maestra_Carreras.findAll({
+          where:{id_carrera: interestCareer[i].id_carrera, region_sede_id: user.id_region_preferencia, id_tipo_institucion: user.id_tipo_institucion}
+        })
+        if(!masterCareer){
+          return res.status(HttpStatusCode.NOT_FOUND).json({ 
+            success: false,
+            message: 'Carrera no encontrada'
+          }); 
+        }  
+        for(let mc = 0; mc < masterCareer.length; mc++){
+          const infoCareer = await Info_Carreras.findAll({
+            where: {id_carrera: masterCareer[mc].id_carrera, region_sede: masterCareer[mc].region_sede}
+          })
+        console.log(infoCareer.length)
+          if(!infoCareer || infoCareer.length == 0){
+            continue
+          }  
+            simulaciones.push({ 
+              nombreCarrera: masterCareer[mc].nombre_carrera,
+              nombreInstitucion: masterCareer[mc].nombre_institucion,
+              sede: masterCareer[mc].region_sede,
+              semestres: infoCareer[mc].duracion_carrera_semestres,
+            });
+        }
+        }
+
+        const { count, rows } = await Simulaciones.findAndCountAll(
+          {
+            distinct: true,
+            limit: perPage,
+            offset: (page - 1) * perPage,
+            where:{id_usuario: user.id_usuario}
+          })
+    
+        res.status(HttpStatusCode.OK).json({
+          message: 'Fetched User Roles successfully.',
+          results: rows,
+          next: (perPage * page < count && perPage > 0) ? page + 1 : null,
+          previous: page > 1 ? page - 1 : null,
+          count,
+        })
+  } catch (error) {
+    errorHandler(error, req, res)
   }
 }
 
@@ -1048,5 +1393,12 @@ export {
   getUserFirstStage,
   academicPreferences,
   hasSecondChoice,
-  userScores
+  userScores,
+  calculateScore,
+  getScores,
+  getUserProfileData,
+  getCareers,
+  getSimulations,
+  setInterests,
+  getHomeCareers
 }
