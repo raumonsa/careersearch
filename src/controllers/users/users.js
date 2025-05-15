@@ -191,6 +191,7 @@ const getLocations = async(req, res, next) => {
   }
 }
 
+
 const createUser = async (req, res) => {
   const { nombre, apellido, email, telefono, fecha_nacimiento, genero, pass, pass2 } = req.body;
   try {
@@ -198,7 +199,7 @@ const createUser = async (req, res) => {
     // const hashedPassword = await bcrypt.hash(pass, 10);
     // const hashedPassword2 = await bcrypt.hash(pass2, 10);
     if(!nombre || !apellido || !email || !telefono || !fecha_nacimiento || !genero  || !pass || !pass2){
-      return res.status(HttpStatusCode.NOT_FOUND).json({
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
         message: 'Todos los datos son obligatorios',
         success: false
       })
@@ -247,7 +248,7 @@ const addLocation = async (req, res) => {
     const user = await findUserByEmail(email)
 
     if (!user) {
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: "Usuario no encontrado" 
       });
@@ -258,7 +259,7 @@ const addLocation = async (req, res) => {
     });
 
     if (!ciudad) {
-      return res.status(HttpStatusCode.NOT_FOUND).json({
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
         message: 'La ciudad no está registrada',
         success: false
       });
@@ -290,7 +291,7 @@ const whatToStudy = async (req, res) => {
     const user = await findUserByEmail(email)
 
     if(!user){
-      return res.status(HttpStatusCode.NOT_FOUND).json({
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
         message: 'Usuario no encontrado',
         success: false
     })
@@ -325,7 +326,7 @@ const findUserByEmail = async (email) => {
   return await Users.findOne({where: {email}})
 }
 const findCareer = async (id_carrera, id_area_carrera) => {
-  return await Maestra_Carreras.findAll({where: {id_carrera, id_area_carrera} })
+  return await Maestra_Carreras.findOne({where: {id_carrera, id_area_carrera} })
 }
 const interestArea = async (id_usuario, id_carrera, id_area_carrera) => {
   return await Area_Interes.findOne({where: {id_usuario, id_carrera, id_area_carrera} })
@@ -344,7 +345,7 @@ const academicPreferences = async (req, res) => {
     }
     const user = await findUserByEmail(email)
     if( !user){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Usuario no encontrado '
       }); 
@@ -353,7 +354,7 @@ const academicPreferences = async (req, res) => {
       where: {nombre_region: region_preferencia}
     })
     if( !region){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Region no encontrada '
       }); 
@@ -362,7 +363,7 @@ const academicPreferences = async (req, res) => {
       where: {id_tipo_institucion: id_tipo_institucion}
     })
     if( !tipo_institucion){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Tipo de Institucion no encontrada '
       }); 
@@ -370,18 +371,18 @@ const academicPreferences = async (req, res) => {
     const carrera = await findCareer(id_carrera, id_area_carrera)
 
     if( !carrera){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Carrera no encontrada '
       }); 
     }
-    const area_interes = await interestArea(user.id_usuario, id_carrera, id_area_carrera )
-    if(!area_interes){
-      const newAreaInteres = await Area_Interes.create({
+    let area_interes = await interestArea(user.id_usuario, id_carrera, id_area_carrera);
+    if (!area_interes) {
+      area_interes = await Area_Interes.create({
         id_usuario: user.id_usuario,
         id_carrera: carrera.id_carrera,
         id_area_carrera: carrera.id_area_carrera
-      })
+      });
     }
     await user.update({
       id_region_preferencia: region.id_region,
@@ -395,6 +396,7 @@ const academicPreferences = async (req, res) => {
     });
 
   } catch (error) {
+
     errorHandler(error, req, res)
   }
 }
@@ -406,22 +408,22 @@ const hasSecondChoice = async (req, res) => {
   try {
     const user = await findUserByEmail(email)
     if( !user){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Usuario no encontrado '
       }); 
     }
     
-    if(!second_choice){
+      if (Number(second_choice) === 0) {
         await Segunda_Alternativa.create({
           id_usuario: user.id_usuario,
-          segunda_alternativa: second_choice
-        })
-      return res.status(HttpStatusCode.OK).json({ 
-        success: true,
-        message: "Usuario no tiene segunda alternativa"
-      });
-    } 
+          segunda_alternativa: 0
+        });
+        return res.status(HttpStatusCode.OK).json({
+          success: true,
+          message: "Usuario no tiene segunda alternativa"
+        });
+      }
     if(!id_area_carrera || !id_carrera){
       
       return res.status(HttpStatusCode.BAD_REQUEST).json({ 
@@ -432,7 +434,7 @@ const hasSecondChoice = async (req, res) => {
     
     const carrera = await findCareer(id_carrera, id_area_carrera,)
     if( !carrera){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Carrera no encontrada '
       }); 
@@ -475,7 +477,7 @@ const userScores = async (req, res ) => {
       where: {email:email}
     })
     if(!user){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Usuario no encontrado '
       }); 
@@ -523,7 +525,7 @@ const calculateScore = async (req,res) => {
   try {
     const user = await findUserByEmail(email)
     if( !user){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Usuario no encontrado '
       }); 
@@ -533,7 +535,7 @@ const calculateScore = async (req,res) => {
       attributes: ["id_usuario", "nem", "ranking","lenguaje", "matematica1", "matematica2", "ciencias", "historia" ]})
 
     if(!userScores){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'El usuario no tiene puntajes registrados'
       }); 
@@ -541,7 +543,7 @@ const calculateScore = async (req,res) => {
     const interestCareer = await Area_Interes.findAll({
       where: {id_usuario: user.id_usuario}})
       if(!interestCareer){
-        return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        return res.status(HttpStatusCode.BAD_REQUEST).json({ 
           success: false,
           message: 'El usuario no tiene intereses registrados'
         }); 
@@ -559,7 +561,7 @@ const calculateScore = async (req,res) => {
               where: {id_carrera: masterCareer[mc].id_carrera, region_sede: masterCareer[mc].region_sede}
             })
               if(!infoCareer || infoCareer.length == 0){
-                return res.status(HttpStatusCode.NOT_FOUND).json({ 
+                return res.status(HttpStatusCode.BAD_REQUEST).json({ 
                   success: false,
                   message: 'Carrera no encontrada'
                 }); 
@@ -608,7 +610,7 @@ const getScores = async (req, res) => {
 
     const user = await findUserByEmail(email)
     if(!user){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Usuario no encontrado '
       }); 
@@ -618,7 +620,7 @@ const getScores = async (req, res) => {
       attributes: ["nem", "ranking","lenguaje", "matematica1", "matematica2", "ciencias", "historia" ]})
 
     if(!userScores){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'El usuario no tiene puntajes registrados'
       }); 
@@ -642,7 +644,7 @@ const getUserProfileData = async (req,res) => {
       attributes:["nombre", "apellido", "email", "telefono", "fecha_nacimiento", "genero", "id_ciudad", "id_region"]
     })
     if(!user){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Usuario no encontrado '
       }); 
@@ -651,7 +653,7 @@ const getUserProfileData = async (req,res) => {
       where: {id_ciudad: user.id_ciudad}
     })
     if(!location){
-      return res.status(HttpStatusCode.NOT_FOUND).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Usuario no tiene información de ubicacion '
       }); 
@@ -677,15 +679,49 @@ const getUserProfileData = async (req,res) => {
   }
 }
 
-const getCareers = async (req, res) => {
+const getInterestAreas = async (req,res) => {
+
+  try {
+    const areas = await Area_Carrera.findAll()
+
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      data: areas
+    })
+
+    
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const getCareers = async(req,res) => {
+
+  try {
+    const careers = await Maestra_Carreras.findAll({
+      attributes: ['nombre_carrera','id_area_carrera','id_carrera'],
+      group: ['nombre_carrera', 'id_area_carrera','id_carrera']
+    })
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      data: careers
+    })
+    
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+
+}
+
+const getUserCareers = async (req, res) => {
   const { email } = req.params;
 
   try {
     const user = await findUserByEmail(email);
-    if (!user) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Usuario no encontrado' });
+    if (!user) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no encontrado' });
 
     const interests = await Area_Interes.findAll({ where: { id_usuario: user.id_usuario } });
-    if (!interests.length) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'El usuario no tiene intereses registrados' });
+    if (!interests.length) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'El usuario no tiene intereses registrados' });
 
     const [location, ...careersData] = await Promise.all([
       Location.findOne({ where: { id_region: user.id_region } }),
@@ -720,12 +756,12 @@ const getSimulations = async (req , res) => {
   try {
 
     const user = await findUserByEmail(email);
-    if (!user) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Usuario no encontrado' });
+    if (!user) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no encontrado' });
 
     const simulations = await Simulaciones.findAll({
       where: {id_usuario : user.id_usuario}
     })
-    if (!simulations) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Usuario no tiene simulaciones registradas' });
+    if (!simulations) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no tiene simulaciones registradas' });
 
     res.status(HttpStatusCode.OK).json({ success: true, simulations });
     
@@ -745,7 +781,7 @@ const setInterests = async (req, res) => {
 
   try {
     const user = await findUserByEmail(email);
-    if (!user) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Usuario no encontrado' });
+    if (!user) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no encontrado' });
 
     const interesUser = await InteresesUsuario.findOne({
       where: {id_usuario : user.id_usuario}
@@ -760,7 +796,7 @@ const setInterests = async (req, res) => {
         }
       }
     });
-    if(interestPers.length < ips.length) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Uno o mas Intereses Personales no fueron encontrados o estan duplicados' });
+    if(interestPers.length < ips.length) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Uno o mas Intereses Personales no fueron encontrados o estan duplicados' });
 
     const interestAcad = await InteresAcademico.findAll({
       where: {
@@ -769,7 +805,7 @@ const setInterests = async (req, res) => {
         }
       }
     })
-    if(interestAcad.length < ias.length) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Uno o mas Intereses Academicos no fueron encontrados o estan duplicados' });
+    if(interestAcad.length < ias.length) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Uno o mas Intereses Academicos no fueron encontrados o estan duplicados' });
 
     const newInterest = await InteresesUsuario.create({
       id_usuario: user.id_usuario,
@@ -798,12 +834,12 @@ const getHomeCareers = async (req, res) => {
   try {
 
     const user = await findUserByEmail(email);
-    if (!user) return res.status(HttpStatusCode.NOT_FOUND).json({ success: false, message: 'Usuario no encontrado' });
+    if (!user) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no encontrado' });
     
     const interestCareer = await Area_Interes.findAll({
       where: {id_usuario: user.id_usuario}})
       if(!interestCareer){
-        return res.status(HttpStatusCode.NOT_FOUND).json({ 
+        return res.status(HttpStatusCode.BAD_REQUEST).json({ 
           success: false,
           message: 'El usuario no tiene intereses registrados'
         }); 
@@ -815,7 +851,7 @@ const getHomeCareers = async (req, res) => {
           where:{id_carrera: interestCareer[i].id_carrera, region_sede_id: user.id_region_preferencia, id_tipo_institucion: user.id_tipo_institucion}
         })
         if(!masterCareer){
-          return res.status(HttpStatusCode.NOT_FOUND).json({ 
+          return res.status(HttpStatusCode.BAD_REQUEST).json({ 
             success: false,
             message: 'Carrera no encontrada'
           }); 
@@ -1398,7 +1434,9 @@ export {
   getScores,
   getUserProfileData,
   getCareers,
+  getUserCareers,
   getSimulations,
   setInterests,
-  getHomeCareers
+  getHomeCareers,
+  getInterestAreas
 }

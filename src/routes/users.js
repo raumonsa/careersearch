@@ -11,7 +11,9 @@ import {
   getCareers,
   getSimulations,
   setInterests,
-  getHomeCareers
+  getHomeCareers,
+  getInterestAreas,
+  getUserCareers
 } from '../controllers/users/users.js'
 
 const router = express.Router()
@@ -28,6 +30,7 @@ router.get(`${baseUrl}/permissions`, getPermissions)
 router.get(`${baseUrl}/permissions-by-role`, getPermissionsByrole)
 router.post(`${baseUrl}/permissions-by-role`, postRolePermission)
 router.get(`${baseUrl}/pass`, getPasswords)
+router.get(`${baseUrl}/interest-areas`, getInterestAreas)
 router.get(`${baseUrl}/location`, getLocations)
 router.put(`${baseUrl}/add-location/:email`, addLocation)
 router.put(`${baseUrl}/add-academic-preferences/:email`, academicPreferences)
@@ -36,7 +39,8 @@ router.put(`${baseUrl}/what-to-study/:email`, whatToStudy)
 router.post(`${baseUrl}/scores/:email`, userScores)
 router.get(`${baseUrl}/scores/:email`, getScores)
 router.post(`${baseUrl}/home/:email`, calculateScore )
-router.get(`${baseUrl}/careers/:email`, getCareers )
+router.get(`${baseUrl}/careers/:email`, getUserCareers )
+router.get(`${baseUrl}/careers`, getCareers )
 router.get(`${baseUrl}/simulations/:email`, getSimulations )
 router.get(`${baseUrl}/homecareers/:email`, getHomeCareers )
 router.post(`${baseUrl}/interests/:email`, setInterests )

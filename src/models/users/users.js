@@ -206,10 +206,16 @@ const PuntajesUsuario = sequelize.define('usuarios_puntaje', {
 }) 
 
 const Area_Interes = sequelize.define('usuario_carrera_interes', {
-  id_usuario:{
+  id:{
     type: DataTypes.INTEGER,
     allowNull: false,
     primaryKey: true,
+    autoIncrement:true
+  },
+  id_usuario:{
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    primaryKey: false,
     references:{
       model: Users,
       key: 'id_usuario'
@@ -217,7 +223,7 @@ const Area_Interes = sequelize.define('usuario_carrera_interes', {
   },
   id_carrera:{
     type: DataTypes.INTEGER,
-    allowNull: false,
+    allowNull: true,
     references:{
       model: Maestra_Carreras,
       key: 'id_carrera'
@@ -225,7 +231,7 @@ const Area_Interes = sequelize.define('usuario_carrera_interes', {
   },
   id_area_carrera:{
     type: DataTypes.INTEGER,
-    allowNull: false,
+    allowNull: true,
     references:{
       model: Area_Carrera,
       key: 'id_area_carrera'
