@@ -3,7 +3,6 @@ import {
   getUsers, getUserRoles, getRoles, getPermissions, getPermissionsByrole, postUser, postRolePermission, postRoles, getPasswords, createUser, getLocations, addLocation, whatToStudy,
   getUserFirstStage,
   academicPreferences,
-  hasSecondChoice,
   userScores,
   calculateScore,
   getScores,
@@ -34,7 +33,6 @@ router.get(`${baseUrl}/interest-areas`, getInterestAreas)
 router.get(`${baseUrl}/location`, getLocations)
 router.put(`${baseUrl}/add-location/:email`, addLocation)
 router.put(`${baseUrl}/add-academic-preferences/:email`, academicPreferences)
-router.put(`${baseUrl}/add-second-academic-preferences/:email`, hasSecondChoice)
 router.put(`${baseUrl}/what-to-study/:email`, whatToStudy)
 router.post(`${baseUrl}/scores/:email`, userScores)
 router.get(`${baseUrl}/scores/:email`, getScores)

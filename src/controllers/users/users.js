@@ -333,141 +333,143 @@ const interestArea = async (id_usuario, id_carrera, id_area_carrera) => {
 }
 
 const academicPreferences = async (req, res) => {
-  const {email} = req.params
-  const {region_preferencia, id_tipo_institucion, id_area_carrera, id_carrera} = req.body
+  const { email } = req.params;
+  const {
+    region_preferencia,
+    id_tipo_institucion,
+    id_area_carrera,
+    id_carrera,
+    second_choice,
+    id_area_carrera2,
+    id_carrera2,
+  } = req.body;
 
   try {
-    if(!region_preferencia || !id_tipo_institucion || !id_area_carrera || !id_carrera){
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+    if (!region_preferencia || !id_tipo_institucion || !id_area_carrera || !id_carrera) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
         success: false,
         message: "Los campos id_carrera, id_area_carrera, region_preferencia y tipo_institucion son obligatorios",
       });
     }
-    const user = await findUserByEmail(email)
-    if( !user){
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
-        success: false,
-        message: 'Usuario no encontrado '
-      }); 
-    }
-    const region = await Location.findOne({
-      where: {nombre_region: region_preferencia}
-    })
-    if( !region){
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
-        success: false,
-        message: 'Region no encontrada '
-      }); 
-    }
-    const tipo_institucion = await Maestra_Carreras.findOne({
-      where: {id_tipo_institucion: id_tipo_institucion}
-    })
-    if( !tipo_institucion){
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
-        success: false,
-        message: 'Tipo de Institucion no encontrada '
-      }); 
-    }
-    const carrera = await findCareer(id_carrera, id_area_carrera)
 
-    if( !carrera){
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+    const user = await findUserByEmail(email);
+    if (!user) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
         success: false,
-        message: 'Carrera no encontrada '
-      }); 
-    }
-    let area_interes = await interestArea(user.id_usuario, id_carrera, id_area_carrera);
-    if (!area_interes) {
-      area_interes = await Area_Interes.create({
-        id_usuario: user.id_usuario,
-        id_carrera: carrera.id_carrera,
-        id_area_carrera: carrera.id_area_carrera
+        message: "Usuario no encontrado",
       });
     }
+
+    const region = await Location.findOne({ where: { nombre_region: region_preferencia } });
+    if (!region) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: "Región no encontrada",
+      });
+    }
+
+    const tipo_institucion = await Maestra_Carreras.findOne({
+      where: { id_tipo_institucion },
+    });
+    if (!tipo_institucion) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: "Tipo de institución no encontrada",
+      });
+    }
+
+    const carrera1 = await findCareer(id_carrera, id_area_carrera);
+    if (!carrera1) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: "Carrera principal no encontrada",
+      });
+    }
+
+    const areas_interes_existentes = await Area_Interes.findAll({
+      where: { id_usuario: user.id_usuario },
+      order: [["id", "ASC"]],
+    });
+
+    // Actualiza o crea la primera área de interés
+    if (areas_interes_existentes[0]) {
+      await areas_interes_existentes[0].update({
+        id_carrera: carrera1.id_carrera,
+        id_area_carrera: carrera1.id_area_carrera,
+      });
+    } else {
+      await Area_Interes.create({
+        id_usuario: user.id_usuario,
+        id_carrera: carrera1.id_carrera,
+        id_area_carrera: carrera1.id_area_carrera,
+      });
+    }
+
     await user.update({
       id_region_preferencia: region.id_region,
-      id_tipo_institucion: id_tipo_institucion
-    })
-
-    res.status(HttpStatusCode.OK).json({ 
-      success: true,
-      message: "Area de interes creada",
-      data: user , area_interes
+      id_tipo_institucion: id_tipo_institucion,
     });
 
-  } catch (error) {
+    if (Number(second_choice) === 0) {
+      await Segunda_Alternativa.upsert({
+        id_usuario: user.id_usuario,
+        segunda_alternativa: 0,
+      });
 
-    errorHandler(error, req, res)
-  }
-}
-
-const hasSecondChoice = async (req, res) => {
-  const {email} = req.params
-  const {second_choice, id_area_carrera, id_carrera} = req.body
-
-  try {
-    const user = await findUserByEmail(email)
-    if( !user){
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
-        success: false,
-        message: 'Usuario no encontrado '
-      }); 
-    }
-    
-      if (Number(second_choice) === 0) {
-        await Segunda_Alternativa.create({
-          id_usuario: user.id_usuario,
-          segunda_alternativa: 0
-        });
-        return res.status(HttpStatusCode.OK).json({
-          success: true,
-          message: "Usuario no tiene segunda alternativa"
-        });
+      // Si había una segunda opción antes, la borramos
+      if (areas_interes_existentes[1]) {
+        await areas_interes_existentes[1].destroy();
       }
-    if(!id_area_carrera || !id_carrera){
-      
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
-      success: false,
-      message: "Los campos id_carrera y area de interes son obligatorios",
-    });
-    }
-    
-    const carrera = await findCareer(id_carrera, id_area_carrera,)
-    if( !carrera){
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
-        success: false,
-        message: 'Carrera no encontrada '
-      }); 
-    }
-    const area_interes = await interestArea(user.id_usuario, id_carrera, id_area_carrera)
-    if(area_interes){
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
-        success: false,
-        message: "Area de Interes ya existe",
+
+      return res.status(HttpStatusCode.OK).json({
+        success: true,
+        message: "Usuario no tiene segunda alternativa",
       });
     }
 
-    const newAreaInteres = await Area_Interes.create({
-      id_usuario: user.id_usuario,
-      id_carrera: carrera.id_carrera,
-      id_area_carrera: carrera.id_area_carrera
-    })
+    // Validación de segunda opción
+    if (!id_area_carrera2 || !id_carrera2) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: "Los campos id_carrera e id_area_carrera de la segunda alternativa son obligatorios",
+      });
+    }
 
-    await Segunda_Alternativa.create({
-      id_usuario: user.id_usuario,
-      segunda_alternativa: second_choice
-    })
+    const carrera2 = await findCareer(id_carrera2, id_area_carrera2);
+    if (!carrera2) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: "Carrera secundaria no encontrada",
+      });
+    }
 
-    res.status(HttpStatusCode.OK).json({ 
-      success: true,
-      message: "Segunda alternativa de area de interes creada",
-      data: user , newAreaInteres
+    // Actualiza o crea la segunda área de interés
+    if (areas_interes_existentes[1]) {
+      await areas_interes_existentes[1].update({
+        id_carrera: carrera2.id_carrera,
+        id_area_carrera: carrera2.id_area_carrera,
+      });
+    } else {
+      await Area_Interes.create({
+        id_usuario: user.id_usuario,
+        id_carrera: carrera2.id_carrera,
+        id_area_carrera: carrera2.id_area_carrera,
+      });
+    }
+
+    await Segunda_Alternativa.upsert({
+      id_usuario: user.id_usuario,
+      segunda_alternativa: 1,
     });
-    
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: "Área(s) de interés guardada(s)",
+    });
   } catch (error) {
-    errorHandler(error, req, res)
+    errorHandler(error, req, res);
   }
-}
+};
 
 const userScores = async (req, res ) => {
   const {email} = req.params;
@@ -1428,7 +1430,6 @@ export {
   whatToStudy,
   getUserFirstStage,
   academicPreferences,
-  hasSecondChoice,
   userScores,
   calculateScore,
   getScores,
