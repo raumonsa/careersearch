@@ -26,6 +26,7 @@ import { Op, Sequelize } from 'sequelize'
 import moment from 'moment'
 import bcrypt from 'bcryptjs';
 
+
 const dict = { á: 'a', Á: 'A', é: 'e', É: 'E', ó: 'o', Ó: 'O', í: 'i', Í: 'I', ñ: 'n', Ñ: 'N', ü: 'u' }
 const JwtSecret = 'UnappKey2024'
 
@@ -232,6 +233,65 @@ const createUser = async (req, res) => {
   }catch (error) {
     errorHandler(error, req, res)
 }
+}
+
+const editUser = async (req , res) => {
+  const {actualEmail} = req.params;
+  const { nombre, apellido, email, telefono, fecha_nacimiento, genero, nombre_ciudad } = req.body;
+
+  try {
+     if(!nombre || !apellido || !email || !telefono || !fecha_nacimiento || !genero || !nombre_ciudad ){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'Todos los datos son obligatorios',
+        success: false
+      })
+    }
+    const user = await findUserByEmail(actualEmail)
+    if(!user){
+       return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'Usuario no encontrado',
+        success: false
+       })
+    }
+    const updatedUser = await findUserByEmail(email)
+    if(updatedUser){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'Correo electronico ya esta registrado',
+        success: false
+       })
+    }
+
+    const ciudad = await Location.findOne({
+     where: { nombre_ciudad },
+    });
+
+    if (!ciudad) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'La ciudad no está registrada',
+        success: false
+      });
+    }
+    const nuevoUsuario = await Users.update({
+      nombre,
+      apellido,
+      email,
+      telefono,
+      fecha_nacimiento,
+      genero,
+      id_region: ciudad.id_region,
+      id_ciudad: ciudad.id_ciudad,
+    },{
+      where:{id_usuario:user.id_usuario}
+    });
+
+      res.status(HttpStatusCode.OK).json(
+      { mensaje: 'Usuario actualizado exitosamente',
+        data:ciudad 
+      });
+
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
 }
 
 const addLocation = async (req, res) => {
@@ -495,7 +555,7 @@ const userScores = async (req, res ) => {
     if ([mat, mat2,  leng, ciencias, historia, ranking, nem].some(v => v < 350 || v > 1000)) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
-        message: 'Los puntajes no pueden ser menores que 100 o mayores que 1000 '
+        message: 'Los puntajes no pueden ser menores que 350 o mayores que 1000 '
       }); 
     }
 
@@ -587,11 +647,13 @@ const calculateScore = async (req,res) => {
             })
 
             simulaciones.push({ 
-              nombreCarrera: masterCareer.nombre_carrera,
+              nombreCarrera: masterCareer[mc].nombre_carrera,
+              sede: masterCareer[mc].region_sede,
+              semestres: infoCareer[mc].duracion_carrera_semestres,
               nombreInstitucion: infoCareer[mc].nombre_institucion,
-              porcentajeAceptacion: Math.trunc(calculoPorc)+'%',
+              porcentajeAceptacion: Math.trunc(calculoPorc),
               puntajeSimulacion: puntaje,
-              porcFaltante: (100 - Math.trunc(calculoPorc))+'%'});
+              porcFaltante: (100 - Math.trunc(calculoPorc))});
           }
       }
 
@@ -637,6 +699,58 @@ const getScores = async (req, res) => {
   }
 }
 
+const changeScores = async ( req , res) => {
+
+  const {email} = req.params;
+  const {matematica1, matematica2, lenguaje, ciencias, historia, ranking, nem} = req.body
+  try {
+    const user = await Users.findOne({
+      where: {email:email}
+    })
+    if(!user){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+        success: false,
+        message: 'Usuario no encontrado '
+      }); 
+    }
+    
+    if(!matematica1|| !matematica2 || !lenguaje|| !ciencias|| !historia|| !ranking|| !nem){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+        success: false,
+        message: "Todos los campos de puntaje son obligatorios"
+      });
+    }
+
+    if ([matematica1, matematica2,  lenguaje, ciencias, historia, ranking, nem].some(v => v < 350 || v > 1000)) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+        success: false,
+        message: 'Los puntajes no pueden ser menores que 350 o mayores que 1000 '
+      }); 
+    }
+
+    const newScores = await PuntajesUsuario.update({
+      id_usuario: user.id_usuario,
+      matematica1: matematica1,
+      matematica2: matematica2,
+      lenguaje: lenguaje,
+      ciencias: ciencias,
+      historia: historia,
+      ranking: ranking,
+      nem: nem
+    }, {
+      where:{id_usuario:user.id_usuario}
+    }
+  )
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      message: "Puntajes actualizados con exito",
+    });
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+
+}
+
 const getUserProfileData = async (req,res) => {
   const {email} = req.params
 
@@ -660,9 +774,10 @@ const getUserProfileData = async (req,res) => {
         message: 'Usuario no tiene información de ubicacion '
       }); 
     }
-
+    
     const userData = {
-      name: user.nombre+user.apellido,
+      names: user.nombre ,
+      lastNames: user.apellido,
       email: user.email,
       phone: user.telefono,
       birthDate: user.fecha_nacimiento,
@@ -766,6 +881,23 @@ const getSimulations = async (req , res) => {
     if (!simulations) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no tiene simulaciones registradas' });
 
     res.status(HttpStatusCode.OK).json({ success: true, simulations });
+    
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const getInterests = async (req , res) => {
+
+  try {
+    const interesesPersonales = await InteresPersonal.findAll()
+    const interesesAcademicos = await InteresAcademico.findAll()
+
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      data: {interesesPersonales, interesesAcademicos}
+    })
+
     
   } catch (error) {
     errorHandler(error, req, res)
@@ -884,7 +1016,7 @@ const getHomeCareers = async (req, res) => {
           })
     
         res.status(HttpStatusCode.OK).json({
-          message: 'Fetched User Roles successfully.',
+          message: 'Fetched User Careers successfully.',
           results: rows,
           next: (perPage * page < count && perPage > 0) ? page + 1 : null,
           previous: page > 1 ? page - 1 : null,
@@ -894,6 +1026,44 @@ const getHomeCareers = async (req, res) => {
     errorHandler(error, req, res)
   }
 }
+
+const login = async (req,res) => {
+  const {email, pass} = req.body
+
+  try {
+    console.log(email)
+    if(!email || !pass){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+        success: false,
+        message: 'Debe ingresar un correo y contraseña validos'
+      }); 
+    }
+    const user = await findUserByEmail(email)
+    if(!user){
+      return res.status(HttpStatusCode.UNAUTHORIZED).json({ 
+        success: false,
+        message: 'El usuario o contraseña son incorrectos'
+      }); 
+    }
+    const password = await Password.findOne({
+      where: {id_usuario : user.id_usuario}
+    })
+    if(password.pass != pass){
+      return res.status(HttpStatusCode.UNAUTHORIZED).json({ 
+            success: false,
+            message: 'El usuario o contraseña son incorrectos'
+          }); 
+    }
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      message: 'Inicio de sesion exitoso'
+    }); 
+
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
 
 const getUserRoles = async (req, res, next) => {
   const page = parseInt(req.query.page) || DEFAULT_PAGE
@@ -1439,5 +1609,9 @@ export {
   getSimulations,
   setInterests,
   getHomeCareers,
-  getInterestAreas
+  getInterestAreas,
+  login,
+  changeScores,
+  getInterests,
+  editUser
 }
