@@ -286,7 +286,7 @@ const editUser = async (req , res) => {
 
       res.status(HttpStatusCode.OK).json(
       { mensaje: 'Usuario actualizado exitosamente',
-        data:ciudad 
+        data:nuevoUsuario 
       });
 
   } catch (error) {
@@ -648,12 +648,18 @@ const calculateScore = async (req,res) => {
 
             simulaciones.push({ 
               nombreCarrera: masterCareer[mc].nombre_carrera,
-              sede: masterCareer[mc].region_sede,
+              sede: masterCareer[mc].comuna_sede,
               semestres: infoCareer[mc].duracion_carrera_semestres,
               nombreInstitucion: infoCareer[mc].nombre_institucion,
               porcentajeAceptacion: Math.trunc(calculoPorc),
-              puntajeSimulacion: puntaje,
-              porcFaltante: (100 - Math.trunc(calculoPorc))});
+              puntajeSimulacion: Math.trunc(puntaje),
+              arancel: infoCareer[mc].valor_arancel,
+              ultimo_matriculado:infoCareer[mc].ultimo_matriculado, 
+              porcFaltante: (100 - Math.trunc(calculoPorc)),
+              modalidad: infoCareer[mc].modalidad,
+              institucion_acreditada: infoCareer[mc].institucion_acreditada,
+              carrera_acreditada: infoCareer[mc].carrera_acreditada
+              });
           }
       }
 
@@ -838,10 +844,11 @@ const getUserCareers = async (req, res) => {
     if (!user) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no encontrado' });
 
     const interests = await Area_Interes.findAll({ where: { id_usuario: user.id_usuario } });
+    console.log(interests)
     if (!interests.length) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'El usuario no tiene intereses registrados' });
 
     const [location, ...careersData] = await Promise.all([
-      Location.findOne({ where: { id_region: user.id_region } }),
+      Location.findOne({ where: { id_region: user.id_region_preferencia } }),
       ...interests.map(async ({ id_area_carrera, id_carrera }) => {
         const [area, carrera] = await Promise.all([
           Area_Carrera.findOne({ where: { id_area_carrera } }),

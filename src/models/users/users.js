@@ -41,19 +41,23 @@ const Area_Carrera = sequelize.define('areas_carreras', {
 })
 
 const Maestra_Carreras = sequelize.define('maestra_carreras', {
-  id_carrera: {
+  id_maestra_carrera: {
     type: DataTypes.INTEGER,
     autoIncrement: true,
     allowNull: false,
     primaryKey: true
   },
+  id_carrera: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
   nombre_carrera: {
-    type: DataTypes.STRING(100),
+    type: DataTypes.STRING(256),
     allowNull: false
   },
   id_area_carrera: {
     type: DataTypes.INTEGER,
-    allowNull: false,
+    allowNull: true,
     references:{
       model: Area_Carrera,
       key: 'id_area_carrera'
@@ -64,7 +68,7 @@ const Maestra_Carreras = sequelize.define('maestra_carreras', {
     allowNull: true,
   },
   nombre_institucion: {
-    type: DataTypes.STRING(100),
+    type: DataTypes.STRING(256),
     allowNull: true,
   },
   id_tipo_institucion: {
@@ -76,11 +80,11 @@ const Maestra_Carreras = sequelize.define('maestra_carreras', {
     allowNull: false,
   },
   region_sede: {
-    type: DataTypes.STRING(100),
+    type: DataTypes.STRING(256),
     allowNull: false,
   },
   comuna_sede: {
-    type: DataTypes.STRING(100),
+    type: DataTypes.STRING(256),
     allowNull: false,
   }
 }, {
@@ -282,15 +286,19 @@ const Info_Instituciones = sequelize.define('info_instituciones',{
 })
 
 const Info_Carreras = sequelize.define('info_carreras', {
+  id_info_carrera:{
+    type: DataTypes.INTEGER,
+    autoIncrement:true,
+    allowNull: false,
+    primaryKey:true
+  },
   id_carrera:{
     type: DataTypes.INTEGER,
-    autoIncrement: true,
     allowNull: false,
-    primaryKey: true,
   },
   id_institucion:{
     type: DataTypes.INTEGER,
-    allowNull: true,
+    allowNull: false,
     references:{
       model: Info_Instituciones,
       key: 'id_institucion'
@@ -308,12 +316,16 @@ const Info_Carreras = sequelize.define('info_carreras', {
     type: DataTypes.STRING(256),
     allowNull: false,
   }, 
+  institucion_acreditada:{
+    type: DataTypes.STRING(256),
+    allowNull: false,
+  }, 
   valor_matricula:{
-    type: DataTypes.FLOAT,
+    type: DataTypes.INTEGER,
     allowNull: true,
   },
   valor_arancel:{
-    type: DataTypes.FLOAT,
+    type: DataTypes.INTEGER,
     allowNull: true,
   },
   duracion_carrera_semestres: {
@@ -323,25 +335,25 @@ const Info_Carreras = sequelize.define('info_carreras', {
   nivel_global:{
     type: DataTypes.STRING(256),
     allowNull: false,
-  }, 
-  tipo_plan_carrera:{
-    type: DataTypes.STRING(256),
-    allowNull: false,
-  }, 
+  },
   modalidad:{
     type: DataTypes.STRING(256),
-    allowNull: false,
+    allowNull: true,
   }, 
   jornada:{
     type: DataTypes.STRING(256),
-    allowNull: false,
+    allowNull: true,
   },
   comuna_sede:{
     type: DataTypes.STRING(256),
-    allowNull: false,
+    allowNull: true,
   },
   region_sede:{
     type: DataTypes.STRING(256),
+    allowNull: true,
+  },
+  region_sede_id:{
+    type: DataTypes.INTEGER,
     allowNull: false,
   },
   req_nem:{
