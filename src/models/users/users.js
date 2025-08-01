@@ -264,8 +264,12 @@ const Info_Instituciones = sequelize.define('info_instituciones',{
     allowNull: false,
     primaryKey: true,
   },
-  tipo_institucion:{
+  nombre_institucion:{
     type: DataTypes.STRING(256),
+    allowNull: false,
+  },
+  id_tipo_institucion:{
+    type: DataTypes.INTEGER,
     allowNull: false,
   },
   url_logo:{
@@ -444,24 +448,19 @@ const Simulaciones = sequelize.define('carreras_simulacion',{
     type: DataTypes.INTEGER,
     allowNull: true,
   },
-  puntaje_usuario:{
-    type: DataTypes.INTEGER,
+  nombre_carrera:{
+    type: DataTypes.STRING(100),
     allowNull: true,
-  },
-  cumple:{
-    type: DataTypes.STRING(256),
-    allowNull: false,
   }
 },{
   schema: 'cs',
   freezeTableName: true,
   timestamps: false // Desactiva createdAt y updatedAt
 })
-
-Info_Carreras.hasMany(Simulaciones, {
+Maestra_Carreras.hasMany(Simulaciones, {
   foreignKey: 'id_carrera'
 });
-Simulaciones.belongsTo(Info_Carreras, {
+Simulaciones.belongsTo(Maestra_Carreras, {
   foreignKey: 'id_carrera'
 })
 
@@ -687,6 +686,61 @@ UserRoles.belongsTo(Roles, {
   foreignKey: { name: 'id_role', allowNull: false }
 })
 
+const PuntajesHistoricos = sequelize.define('evo_ptje_corte_universidades', {
+  id_carrera: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    primaryKey: true,
+  },
+  id_institucion: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    primaryKey: true,
+  },
+  carrera: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+
+  },
+  Universidad: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+
+  },
+  comuna_sede: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+  },
+  corte_2021: {
+    type: DataTypes.FLOAT,
+    allowNull: true
+  },
+  corte_2022: {
+    type: DataTypes.FLOAT,
+    allowNull: true
+  },
+  corte_2023: {
+    type: DataTypes.FLOAT,
+    allowNull: true
+  },
+  corte_2024: {
+    type: DataTypes.FLOAT,
+    allowNull: true
+  },
+  corte_2025: {
+    type: DataTypes.FLOAT,
+    allowNull: false
+  },
+  prediccion_2026: {
+    type: DataTypes.FLOAT,
+    allowNull: false
+  }
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false 
+})
+
 export {
   Users,
   Roles,
@@ -704,5 +758,6 @@ export {
   Simulaciones,
   InteresesUsuario,
   InteresPersonal,
-  InteresAcademico
+  InteresAcademico,
+  PuntajesHistoricos
 }

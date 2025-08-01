@@ -9,7 +9,9 @@ import {
   Simulaciones,
   InteresesUsuario,
   InteresPersonal,
-  InteresAcademico
+  InteresAcademico,
+  Info_Instituciones,
+  PuntajesHistoricos
 } from '../../models/users/users.js'
 import {
   Features, Modules, Permission
@@ -583,10 +585,12 @@ const userScores = async (req, res ) => {
 
 const calculateScore = async (req,res) => {
   const { email } = req.params;
-
+  const page = parseInt(req.query.page) || DEFAULT_PAGE
+  const perPage = req.query.per_page ? parseInt(req.query.per_page): ITEMS_PER_PAGE
   try {
     const user = await findUserByEmail(email)
     if( !user){
+      console.error('Usuario no encontrado', { email });
       return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'Usuario no encontrado '
@@ -597,6 +601,7 @@ const calculateScore = async (req,res) => {
       attributes: ["id_usuario", "nem", "ranking","lenguaje", "matematica1", "matematica2", "ciencias", "historia" ]})
 
     if(!userScores){
+      console.error('El usuario no tiene puntajes registrados', { userId: user.id_usuario });
       return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
         message: 'El usuario no tiene puntajes registrados'
@@ -605,6 +610,7 @@ const calculateScore = async (req,res) => {
     const interestCareer = await Area_Interes.findAll({
       where: {id_usuario: user.id_usuario}})
       if(!interestCareer){
+        console.error('El usuario no tiene intereses registrados', { userId: user.id_usuario });
         return res.status(HttpStatusCode.BAD_REQUEST).json({ 
           success: false,
           message: 'El usuario no tiene intereses registrados'
@@ -615,38 +621,57 @@ const calculateScore = async (req,res) => {
       
       for ( let i = 0; i < interestCareer.length; i++){
         const masterCareer = await Maestra_Carreras.findAll({
-          where:{id_carrera: interestCareer[i].id_carrera, region_sede_id: user.id_region_preferencia, id_tipo_institucion: 1}
+          where:{id_carrera: interestCareer[i].id_carrera, region_sede_id: user.id_region_preferencia, id_tipo_institucion: user.id_tipo_institucion},  
         })
+        console.log("Maestra carrera: ",masterCareer[0])
 
           for ( let mc = 0; mc < masterCareer.length; mc++){
             const infoCareer = await Info_Carreras.findAll({
-              where: {id_carrera: masterCareer[mc].id_carrera, region_sede: masterCareer[mc].region_sede}
+              where: {id_carrera: masterCareer[mc].id_carrera, region_sede_id: masterCareer[mc].region_sede_id}
             })
-              if(!infoCareer || infoCareer.length == 0){
-                return res.status(HttpStatusCode.BAD_REQUEST).json({ 
-                  success: false,
-                  message: 'Carrera no encontrada'
-                }); 
+            if (infoCareer.length === 0) {
+                console.log("Info Carrera: ninguno encontrado");
+            } else {
+                infoCareer.forEach((carrera, idx) => {
+                    console.log(`Info Carrera [${idx}]:`, carrera);
+                });
+            }
+            if(!infoCareer || infoCareer.length == 0){
+                console.error('Carrera no encontrada', { id_carrera: masterCareer[mc]?.id_carrera });
+                continue;
+            }
+            const infoInstitution = await Info_Instituciones.findOne({
+              where: {id_institucion: infoCareer[mc].id_institucion }
+            })
+            if(!infoInstitution || infoInstitution.length == 0){
+                console.error('Institucion no encontrada', { id_institucion: infoCareer[mc]?.id_institucion });
+                continue;
               }  
             let cumple = 'no cumple';
             let puntaje = 0
-            puntaje = userScores.ranking * infoCareer[mc].req_ranking + userScores.nem * infoCareer[mc].req_nem + userScores.lenguaje * infoCareer[mc].req_lenguaje + userScores.matematica1 * infoCareer[mc].req_matematica1 
-            + userScores.matematica2 * infoCareer[mc].req_matematica2 +  userScores.ciencias * infoCareer[mc].req_ciencias + userScores.historia * infoCareer[mc].req_historia
+            puntaje = userScores.ranking * infoCareer[mc].req_ranking +
+            userScores.nem * infoCareer[mc].req_nem +
+            userScores.lenguaje * infoCareer[mc].req_lenguaje +
+            userScores.matematica1 * infoCareer[mc].req_matematica1 +
+            userScores.matematica2 * infoCareer[mc].req_matematica2 +
+            userScores.ciencias * infoCareer[mc].req_ciencias +
+            userScores.historia * infoCareer[mc].req_historia
             let calculoPorc = (puntaje/infoCareer[mc].ultimo_matriculado)*100
             if(puntaje >= infoCareer[mc].ultimo_matriculado){
               calculoPorc = 100
               cumple= 'cumple'
-
             }
             const newSimulación = await Simulaciones.create({
               id_usuario: user.id_usuario,
               id_carrera: infoCareer[mc].id_carrera,
               id_institucion: infoCareer[mc].id_institucion,
-              puntaje_usuario: puntaje,
-              cumple: cumple
+              
             })
+            console.log(infoInstitution)
 
             simulaciones.push({ 
+              id_carrera: infoCareer[mc].id_carrer,
+              id_institucion: infoCareer[mc].id_institucion,
               nombreCarrera: masterCareer[mc].nombre_carrera,
               sede: masterCareer[mc].comuna_sede,
               semestres: infoCareer[mc].duracion_carrera_semestres,
@@ -658,19 +683,49 @@ const calculateScore = async (req,res) => {
               porcFaltante: (100 - Math.trunc(calculoPorc)),
               modalidad: infoCareer[mc].modalidad,
               institucion_acreditada: infoCareer[mc].institucion_acreditada,
-              carrera_acreditada: infoCareer[mc].carrera_acreditada
+              carrera_acreditada: infoCareer[mc].carrera_acreditada,
+              logo_institucion: infoInstitution.url_logo,
+              portad_institucion: infoInstitution.url_portada,
+              url_institucion: infoInstitution.url_web,
               });
           }
       }
 
-      res.status(HttpStatusCode.OK).json({ 
-        success: true,
-        data: simulaciones
-      });
+      res.status(HttpStatusCode.OK).json({
+      success: true,
+      data: simulaciones,
+    });
   } catch (error) {
+    console.error('Error en calculateScore:', error);
     errorHandler(error, req,res)
   }
 
+}
+
+export const getPuntajeHistorico = async (req, res) => {
+  const { id_carrera, id_institucion, comuna_sede } = req.params;
+
+  try {
+    const puntajeHistorico = await PuntajesHistoricos.findOne({
+      where: { id_carrera, id_institucion, comuna_sede },
+    });
+
+    if (!puntajeHistorico) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: 'Puntaje historico no encontrado'
+      });
+    }
+
+    res.status(HttpStatusCode.OK).json({ 
+      success: true,
+      message: "Puntajes historicos obtenidos con exito",
+      data: puntajeHistorico  
+    });
+
+  } catch (error) {
+    errorHandler(error, req, res);
+  }
 }
 
 const getScores = async (req, res) => {
@@ -818,23 +873,40 @@ const getInterestAreas = async (req,res) => {
   }
 }
 
-const getCareers = async(req,res) => {
-
+const getCareers = async (req, res) => {
+  const { id_area_carrera, id_tipo_institucion } = req.query;
   try {
+    // Validate id_tipo_institucion
+    const tipoInstitucion = Number(id_tipo_institucion);
+    if (![1, 2, 3].includes(tipoInstitucion)) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: 'El tipo de institución debe ser 1 (Universidad), 2 (Instituto) o 3 (CFT)'
+      });
+    }
+
+    const where = {
+      id_tipo_institucion: tipoInstitucion
+    };
+    if (id_area_carrera) {
+      where.id_area_carrera = id_area_carrera;
+    }
+
     const careers = await Maestra_Carreras.findAll({
-      attributes: ['nombre_carrera','id_area_carrera','id_carrera'],
-      group: ['nombre_carrera', 'id_area_carrera','id_carrera']
-    })
-    res.status(HttpStatusCode.OK).json({ 
+      attributes: ['nombre_carrera', 'id_area_carrera', 'id_carrera','id_tipo_institucion'],
+      group: ['nombre_carrera', 'id_area_carrera', 'id_carrera','id_tipo_institucion'],
+      where
+    });
+
+    res.status(HttpStatusCode.OK).json({
       success: true,
       data: careers
-    })
-    
-  } catch (error) {
-    errorHandler(error, req, res)
-  }
+    });
 
-}
+  } catch (error) {
+    errorHandler(error, req, res);
+  }
+};
 
 const getUserCareers = async (req, res) => {
   const { email } = req.params;
@@ -854,7 +926,7 @@ const getUserCareers = async (req, res) => {
           Area_Carrera.findOne({ where: { id_area_carrera } }),
           Maestra_Carreras.findOne({ where: { id_carrera } }),
         ]);
-        return { area: area?.nombre_area, nombreCarrera: carrera?.nombre_carrera };
+        return {id_carrera:carrera?.id_carrera, area: area?.nombre_area, nombreCarrera: carrera?.nombre_carrera };
       }),
     ]);
 
@@ -863,6 +935,7 @@ const getUserCareers = async (req, res) => {
     const data = {
       region: location?.nombre_region,
       institucion,
+      id_tipo_institucion: user.id_tipo_institucion,
       ...careersData[0],
       ...(careersData[1] && { area2: careersData[1].area, nombreCarrera2: careersData[1].nombreCarrera }),
     };
@@ -968,8 +1041,7 @@ const setInterests = async (req, res) => {
 }
 
 const getHomeCareers = async (req, res) => {
-  const page = parseInt(req.query.page) || DEFAULT_PAGE
-  const perPage = req.query.per_page ? parseInt(req.query.per_page): ITEMS_PER_PAGE
+
   const {email}= req.params
 
   try {
@@ -1001,33 +1073,43 @@ const getHomeCareers = async (req, res) => {
           const infoCareer = await Info_Carreras.findAll({
             where: {id_carrera: masterCareer[mc].id_carrera, region_sede: masterCareer[mc].region_sede}
           })
+           const infoInstitution = await Info_Instituciones.findOne({
+              where: {id_institucion: infoCareer[mc].id_institucion }
+            })
+
+            if(!infoInstitution || infoInstitution.length == 0){
+                return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+                  success: false,
+                  message: 'Institucion no encontrada'
+                }); 
+              }  
         console.log(infoCareer.length)
           if(!infoCareer || infoCareer.length == 0){
             continue
-          }  
+          }
             simulaciones.push({ 
               nombreCarrera: masterCareer[mc].nombre_carrera,
-              nombreInstitucion: masterCareer[mc].nombre_institucion,
-              sede: masterCareer[mc].region_sede,
+              sede: masterCareer[mc].comuna_sede,
               semestres: infoCareer[mc].duracion_carrera_semestres,
+              nombreInstitucion: infoCareer[mc].nombre_institucion,
+              porcentajeAceptacion: 100,
+              puntajeSimulacion:100,
+              arancel: infoCareer[mc].valor_arancel,
+              ultimo_matriculado:infoCareer[mc].ultimo_matriculado, 
+              porcFaltante: 100,
+              modalidad: infoCareer[mc].modalidad,
+              institucion_acreditada: infoCareer[mc].institucion_acreditada,
+              carrera_acreditada: infoCareer[mc].carrera_acreditada,
+              logo_institucion: infoInstitution.url_logo,
+              portad_institucion: infoInstitution.url_portada,
+              url_institucion: infoInstitution.url_web,
             });
         }
         }
 
-        const { count, rows } = await Simulaciones.findAndCountAll(
-          {
-            distinct: true,
-            limit: perPage,
-            offset: (page - 1) * perPage,
-            where:{id_usuario: user.id_usuario}
-          })
-    
         res.status(HttpStatusCode.OK).json({
           message: 'Fetched User Careers successfully.',
-          results: rows,
-          next: (perPage * page < count && perPage > 0) ? page + 1 : null,
-          previous: page > 1 ? page - 1 : null,
-          count,
+          simulaciones,
         })
   } catch (error) {
     errorHandler(error, req, res)
