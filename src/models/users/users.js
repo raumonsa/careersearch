@@ -418,6 +418,10 @@ const Info_Carreras = sequelize.define('info_carreras', {
   timestamps: false // Desactiva createdAt y updatedAt
 })
 
+
+Maestra_Carreras.hasMany(Info_Carreras, { foreignKey: 'id_carrera', sourceKey: 'id_carrera', as: 'info' });
+Info_Carreras.belongsTo(Maestra_Carreras, { foreignKey: 'id_carrera', targetKey: 'id_carrera', as: 'maestra' });
+
 Info_Instituciones.hasMany(Info_Carreras, {
   foreignKey: 'id_institucion'
 });

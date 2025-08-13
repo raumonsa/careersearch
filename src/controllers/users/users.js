@@ -23,7 +23,7 @@ import HttpStatusCode from '../../util/http-status-code.js'
 import { errorHandler } from '../../util/error-handler.js'
 import jwt from 'jsonwebtoken'
 import { sequelize } from '../../util/database.js'
-import { Op, Sequelize } from 'sequelize'
+import { Op, Sequelize, col } from 'sequelize'
 // const moment = require('moment')
 import moment from 'moment'
 import bcrypt from 'bcryptjs';
@@ -583,124 +583,176 @@ const userScores = async (req, res ) => {
   }
 }
 
-const calculateScore = async (req,res) => {
+const calculateScore = async (req, res) => {
   const { email } = req.params;
-  const page = parseInt(req.query.page) || DEFAULT_PAGE
-  const perPage = req.query.per_page ? parseInt(req.query.per_page): ITEMS_PER_PAGE
-  try {
-    const user = await findUserByEmail(email)
-    if( !user){
-      console.error('Usuario no encontrado', { email });
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
-        success: false,
-        message: 'Usuario no encontrado '
-      }); 
-    }
-    const userScores = await PuntajesUsuario.findOne({
-      where: {id_usuario: user.id_usuario},
-      attributes: ["id_usuario", "nem", "ranking","lenguaje", "matematica1", "matematica2", "ciencias", "historia" ]})
+  const page = parseInt(req.query.page) || DEFAULT_PAGE;
+  const perPage = req.query.per_page ? parseInt(req.query.per_page) : ITEMS_PER_PAGE;
 
-    if(!userScores){
+  try {
+    const user = await findUserByEmail(email);
+    if (!user) {
+      console.error('Usuario no encontrado', { email });
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: 'Usuario no encontrado'
+      });
+    }
+
+    const userScores = await PuntajesUsuario.findOne({
+      where: { id_usuario: user.id_usuario },
+      attributes: ["id_usuario", "nem", "ranking", "lenguaje", "matematica1", "matematica2", "ciencias", "historia"]
+    });
+
+    if (!userScores) {
       console.error('El usuario no tiene puntajes registrados', { userId: user.id_usuario });
-      return res.status(HttpStatusCode.BAD_REQUEST).json({ 
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
         success: false,
         message: 'El usuario no tiene puntajes registrados'
-      }); 
+      });
     }
-    const interestCareer = await Area_Interes.findAll({
-      where: {id_usuario: user.id_usuario}})
-      if(!interestCareer){
-        console.error('El usuario no tiene intereses registrados', { userId: user.id_usuario });
-        return res.status(HttpStatusCode.BAD_REQUEST).json({ 
-          success: false,
-          message: 'El usuario no tiene intereses registrados'
-        }); 
-      }
-      
-      const simulaciones = []
-      
-      for ( let i = 0; i < interestCareer.length; i++){
-        const masterCareer = await Maestra_Carreras.findAll({
-          where:{id_carrera: interestCareer[i].id_carrera, region_sede_id: user.id_region_preferencia, id_tipo_institucion: user.id_tipo_institucion},  
-        })
-        console.log("Maestra carrera: ",masterCareer[0])
 
-          for ( let mc = 0; mc < masterCareer.length; mc++){
-            const infoCareer = await Info_Carreras.findAll({
-              where: {id_carrera: masterCareer[mc].id_carrera, region_sede_id: masterCareer[mc].region_sede_id}
-            })
-            if (infoCareer.length === 0) {
-                console.log("Info Carrera: ninguno encontrado");
-            } else {
-                infoCareer.forEach((carrera, idx) => {
-                    console.log(`Info Carrera [${idx}]:`, carrera);
-                });
-            }
-            if(!infoCareer || infoCareer.length == 0){
-                console.error('Carrera no encontrada', { id_carrera: masterCareer[mc]?.id_carrera });
-                continue;
-            }
-            const infoInstitution = await Info_Instituciones.findOne({
-              where: {id_institucion: infoCareer[mc].id_institucion }
-            })
-            if(!infoInstitution || infoInstitution.length == 0){
-                console.error('Institucion no encontrada', { id_institucion: infoCareer[mc]?.id_institucion });
-                continue;
-              }  
-            let cumple = 'no cumple';
-            let puntaje = 0
-            puntaje = userScores.ranking * infoCareer[mc].req_ranking +
-            userScores.nem * infoCareer[mc].req_nem +
-            userScores.lenguaje * infoCareer[mc].req_lenguaje +
-            userScores.matematica1 * infoCareer[mc].req_matematica1 +
-            userScores.matematica2 * infoCareer[mc].req_matematica2 +
-            userScores.ciencias * infoCareer[mc].req_ciencias +
-            userScores.historia * infoCareer[mc].req_historia
-            let calculoPorc = (puntaje/infoCareer[mc].ultimo_matriculado)*100
-            if(puntaje >= infoCareer[mc].ultimo_matriculado){
-              calculoPorc = 100
-              cumple= 'cumple'
-            }
-            const newSimulación = await Simulaciones.create({
-              id_usuario: user.id_usuario,
-              id_carrera: infoCareer[mc].id_carrera,
-              id_institucion: infoCareer[mc].id_institucion,
-              
-            })
-            console.log(infoInstitution)
-
-            simulaciones.push({ 
-              id_carrera: infoCareer[mc].id_carrer,
-              id_institucion: infoCareer[mc].id_institucion,
-              nombreCarrera: masterCareer[mc].nombre_carrera,
-              sede: masterCareer[mc].comuna_sede,
-              semestres: infoCareer[mc].duracion_carrera_semestres,
-              nombreInstitucion: infoCareer[mc].nombre_institucion,
-              porcentajeAceptacion: Math.trunc(calculoPorc),
-              puntajeSimulacion: Math.trunc(puntaje),
-              arancel: infoCareer[mc].valor_arancel,
-              ultimo_matriculado:infoCareer[mc].ultimo_matriculado, 
-              porcFaltante: (100 - Math.trunc(calculoPorc)),
-              modalidad: infoCareer[mc].modalidad,
-              institucion_acreditada: infoCareer[mc].institucion_acreditada,
-              carrera_acreditada: infoCareer[mc].carrera_acreditada,
-              logo_institucion: infoInstitution.url_logo,
-              portad_institucion: infoInstitution.url_portada,
-              url_institucion: infoInstitution.url_web,
-              });
-          }
-      }
-
-      res.status(HttpStatusCode.OK).json({
-      success: true,
-      data: simulaciones,
+    const interestCareers = await Area_Interes.findAll({
+      where: { id_usuario: user.id_usuario }
     });
+
+    if (!interestCareers || interestCareers.length === 0) {
+      console.error('El usuario no tiene intereses registrados', { userId: user.id_usuario });
+
+    return res.status(HttpStatusCode.OK).json({
+      success: true,
+      data: interestCareers,
+    });
+    }
+    const carreras = []
+
+    for(let i = 0; i < interestCareers.length; i++) {
+     const masterCareer = await Maestra_Carreras.findAll({
+        where: {
+          id_carrera: interestCareers[i].id_carrera,
+          region_sede_id: user.id_region_preferencia,
+          id_tipo_institucion: user.id_tipo_institucion
+        },
+      });
+      for (let j = 0; j < masterCareer.length; j++) {
+        const infoCarrera = await Info_Carreras.findOne({
+          where: { id_carrera: masterCareer[j].id_carrera , id_tipo_institucion: masterCareer[j].id_tipo_institucion, comuna_sede: masterCareer[j].comuna_sede },
+        });
+        console.log('Procesando carrera:', masterCareer[j].nombre_carrera , ' ID:', masterCareer[j].id_carrera, 'nombre_institucion', masterCareer[j].nombre_institucion, ' Tipo Institución:', masterCareer[j].id_tipo_institucion, ' Comuna Sede:', masterCareer[j].comuna_sede);
+        if (!infoCarrera) {
+          console.error('Información de carrera no encontrada', { id_carrera: masterCareer[j].id_carrera });
+          continue;
+        }
+        const institution = await Info_Instituciones.findOne({
+          where: { id_institucion: masterCareer[j].id_institucion },
+          attributes: ['url_logo', 'url_portada', 'url_web']
+        });
+        if (!institution) {
+          console.error('Institución no encontrada', { id_institucion: masterCareer[j].id_institucion });
+          continue;
+        }
+        const puntaje =
+            (userScores.ranking || 0) * (infoCarrera.req_ranking || 0) +
+            (userScores.nem || 0) * (infoCarrera.req_nem || 0) +
+            (userScores.lenguaje || 0) * (infoCarrera.req_lenguaje || 0) +
+            (userScores.matematica1 || 0) * (infoCarrera.req_matematica1 || 0) +
+            (userScores.matematica2 || 0) * (infoCarrera.req_matematica2 || 0) +
+            (userScores.ciencias || 0) * (infoCarrera.req_ciencias || 0) +
+            (userScores.historia || 0) * (infoCarrera.req_historia || 0);
+
+          let porcentajeAceptacion = Math.trunc((puntaje / infoCarrera.ultimo_matriculado) * 100);
+          let cumple = 'no cumple';
+
+          if (puntaje >= infoCarrera.ultimo_matriculado) {
+            porcentajeAceptacion = 100;
+            cumple = 'cumple';
+          }
+
+          await Simulaciones.create({
+            id_usuario: user.id_usuario,
+            id_carrera: infoCarrera.id_carrera,
+            id_institucion: infoCarrera.id_institucion,
+            region_sede_id: infoCarrera.region_sede_id,
+            fecha_simulacion: moment().format('YYYY-MM-DD'),
+            nombre_carrera: masterCareer[j].nombre_carrera,
+          });
+
+          console.log('Simulación creada para el usuario:', user.email, ' con puntaje:', puntaje);
+        carreras.push({
+          id_carrera: masterCareer[j].id_carrera,
+          id_institucion: masterCareer[j].id_institucion,
+          nombreCarrera: masterCareer[j].nombre_carrera,
+          sede: masterCareer[j].comuna_sede,
+          region_sede: masterCareer[j].region_sede,
+          semestres: infoCarrera.duracion_carrera_semestres,
+          nombreInstitucion: masterCareer[j].nombre_institucion,
+          porcentajeAceptacion,
+          puntajeSimulacion: Math.trunc(puntaje),
+          arancel: infoCarrera.valor_arancel,
+          ultimo_matriculado: infoCarrera.ultimo_matriculado,
+          porcFaltante: 100 - porcentajeAceptacion,
+          modalidad: infoCarrera.modalidad,
+          institucion_acreditada: infoCarrera.institucion_acreditada,
+          carrera_acreditada: infoCarrera.carrera_acreditada,
+          logo_institucion: institution.url_logo,
+          portad_institucion: institution.url_portada,
+          url_institucion: institution.url_web,
+          cumple,
+          pond_min_postulacion: infoCarrera.pond_min_postulacion,
+          vac_1er: infoCarrera.vac_1er,
+
+        });
+      }
+    }
+
+
+       res.status(HttpStatusCode.OK).json({ 
+        success: true,
+        message: "Puntajes historicos obtenidos con exito",
+        data: carreras  
+      });
+      
   } catch (error) {
     console.error('Error en calculateScore:', error);
-    errorHandler(error, req,res)
+    errorHandler(error, req, res);
   }
+};
+// const puntaje =
+//             (userScores.ranking || 0) * (career.req_ranking || 0) +
+//             (userScores.nem || 0) * (career.req_nem || 0) +
+//             (userScores.lenguaje || 0) * (career.req_lenguaje || 0) +
+//             (userScores.matematica1 || 0) * (career.req_matematica1 || 0) +
+//             (userScores.matematica2 || 0) * (career.req_matematica2 || 0) +
+//             (userScores.ciencias || 0) * (career.req_ciencias || 0) +
+//             (userScores.historia || 0) * (career.req_historia || 0);
 
-}
+//           let porcentajeAceptacion = Math.trunc((puntaje / career.ultimo_matriculado) * 100);
+//           let cumple = 'no cumple';
+
+//           if (puntaje >= career.ultimo_matriculado) {
+//             porcentajeAceptacion = 100;
+//             cumple = 'cumple';
+//           }
+
+//  simulaciones.push({
+//             id_carrera: career.id_carrera,
+//             id_institucion: career.id_institucion,
+//             nombreCarrera: masterCareer.nombre_carrera,
+//             sede: masterCareer.comuna_sede,
+//             semestres: career.duracion_carrera_semestres,
+//             nombreInstitucion: career.nombre_institucion,
+//             porcentajeAceptacion,
+//             puntajeSimulacion: Math.trunc(puntaje),
+//             arancel: career.valor_arancel,
+//             ultimo_matriculado: career.ultimo_matriculado,
+//             porcFaltante: 100 - porcentajeAceptacion,
+//             modalidad: career.modalidad,
+//             institucion_acreditada: career.institucion_acreditada,
+//             carrera_acreditada: career.carrera_acreditada,
+//             logo_institucion: institution.url_logo,
+//             portad_institucion: institution.url_portada,
+//             url_institucion: institution.url_web,
+//             cumple
+//           });
 
 export const getPuntajeHistorico = async (req, res) => {
   const { id_carrera, id_institucion, comuna_sede } = req.params;
