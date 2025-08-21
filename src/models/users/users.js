@@ -745,6 +745,36 @@ const PuntajesHistoricos = sequelize.define('evo_ptje_corte_universidades', {
   timestamps: false 
 })
 
+const News = sequelize.define('noticias', {
+  id_noticia: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true
+  },
+  titulo:{
+    type: DataTypes.STRING(100),
+  },
+  cuerpo: {
+    type: DataTypes.STRING(255),
+  },
+  url_imagen: {
+    type: DataTypes.STRING(255),
+  },
+  autor:{
+    type: DataTypes.STRING(100),
+  },
+  fecha_publicacion: {
+    type: DataTypes.DATE,
+    allowNull: false
+  }
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+}
+)
+
 export {
   Users,
   Roles,
@@ -763,5 +793,6 @@ export {
   InteresesUsuario,
   InteresPersonal,
   InteresAcademico,
-  PuntajesHistoricos
+  PuntajesHistoricos,
+  News
 }

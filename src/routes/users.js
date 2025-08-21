@@ -1,6 +1,6 @@
 import express from 'express'
 import {
-  getUsers, getUserRoles, getRoles, getPermissions, getPermissionsByrole, postUser, postRolePermission, postRoles, getPasswords, createUser, getLocations, addLocation, whatToStudy,
+  getUsers, getPasswords, createUser, getLocations, addLocation, whatToStudy,
   getUserFirstStage,
   academicPreferences,
   userScores,
@@ -17,7 +17,8 @@ import {
   changeScores,
   getInterests,
   editUser,
-  getPuntajeHistorico
+  getPuntajeHistorico,
+  getNews
 } from '../controllers/users/users.js'
 
 const router = express.Router()
@@ -28,12 +29,6 @@ router.get(`${baseUrl}/profile/:email`, getUserProfileData)
 router.get(`${baseUrl}/first/:email`, getUserFirstStage)
 router.post(`${baseUrl}/create`, createUser)
 router.put(`${baseUrl}/update/:actualEmail`, editUser)
-router.get(`${baseUrl}/users-roles`, getUserRoles)
-router.get(`${baseUrl}/roles`, getRoles)
-router.post(`${baseUrl}/roles`, postRoles)
-router.get(`${baseUrl}/permissions`, getPermissions)
-router.get(`${baseUrl}/permissions-by-role`, getPermissionsByrole)
-router.post(`${baseUrl}/permissions-by-role`, postRolePermission)
 router.get(`${baseUrl}/pass`, getPasswords)
 router.get(`${baseUrl}/interest-areas`, getInterestAreas)
 router.get(`${baseUrl}/interests`, getInterests)
@@ -50,6 +45,7 @@ router.get(`${baseUrl}/careers/:email`, getUserCareers )
 router.get(`${baseUrl}/careers`, getCareers )
 router.get(`${baseUrl}/simulations/:email`, getSimulations )
 router.get(`${baseUrl}/homecareers/:email`, getHomeCareers )
+router.get(`${baseUrl}/news`, getNews )
 router.get(`${baseUrl}/history-points/:id_carrera/:id_institucion/:comuna_sede`, getPuntajeHistorico )
 router.post(`${baseUrl}/login`, login)
 
