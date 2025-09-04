@@ -243,7 +243,7 @@ const editUser = async (req , res) => {
   const { nombre, apellido, email, telefono, fecha_nacimiento, genero, nombre_ciudad } = req.body;
 
   try {
-     if(!nombre || !apellido || !email || !telefono || !fecha_nacimiento || !genero || !nombre_ciudad ){
+    if(!nombre || !apellido || !email || !telefono || !fecha_nacimiento || !genero || !nombre_ciudad ){
       return res.status(HttpStatusCode.BAD_REQUEST).json({
         message: 'Todos los datos son obligatorios',
         success: false
@@ -251,21 +251,14 @@ const editUser = async (req , res) => {
     }
     const user = await findUserByEmail(actualEmail)
     if(!user){
-       return res.status(HttpStatusCode.BAD_REQUEST).json({
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
         message: 'Usuario no encontrado',
         success: false
-       })
-    }
-    const updatedUser = await findUserByEmail(email)
-    if(updatedUser){
-      return res.status(HttpStatusCode.BAD_REQUEST).json({
-        message: 'Correo electronico ya esta registrado',
-        success: false
-       })
+      })
     }
 
     const ciudad = await Location.findOne({
-     where: { nombre_ciudad },
+      where: { nombre_ciudad },
     });
 
     if (!ciudad) {
@@ -287,7 +280,7 @@ const editUser = async (req , res) => {
       where:{id_usuario:user.id_usuario}
     });
 
-      res.status(HttpStatusCode.OK).json(
+    res.status(HttpStatusCode.OK).json(
       { mensaje: 'Usuario actualizado exitosamente',
         data:nuevoUsuario 
       });
@@ -555,10 +548,10 @@ const userScores = async (req, res ) => {
       });
     }
 
-    if ([mat, mat2,  leng, ciencias, historia, ranking, nem].some(v => v < 350 || v > 1000)) {
+    if ([mat, mat2,  leng, ciencias, historia, ranking, nem].some(v => v < 450 || v > 1000)) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
-        message: 'Los puntajes no pueden ser menores que 350 o mayores que 1000 '
+        message: 'Los puntajes no pueden ser menores que 450 o mayores que 1000 '
       }); 
     }
 
@@ -636,8 +629,10 @@ const calculateScore = async (req, res) => {
       });
       for (let j = 0; j < masterCareer.length; j++) {
         const infoCarrera = await Info_Carreras.findOne({
-          where: { id_carrera: masterCareer[j].id_carrera , id_tipo_institucion: masterCareer[j].id_tipo_institucion, comuna_sede: masterCareer[j].comuna_sede },
+          where: { id_carrera: masterCareer[j].id_carrera , id_tipo_institucion: masterCareer[j].id_tipo_institucion, comuna_sede: masterCareer[j].comuna_sede, id_institucion: masterCareer[j].id_institucion },
         });
+        console.log('Info Maestra Carrera: ', masterCareer[j].id_institucion);
+        console.log('ID Info Carrera: ', infoCarrera.id_institucion);
         console.log('Procesando carrera:', masterCareer[j].nombre_carrera , ' ID:', masterCareer[j].id_carrera, 'nombre_institucion', masterCareer[j].nombre_institucion, ' Tipo Institución:', masterCareer[j].id_tipo_institucion, ' Comuna Sede:', masterCareer[j].comuna_sede);
         if (!infoCarrera) {
           console.error('Información de carrera no encontrada', { id_carrera: masterCareer[j].id_carrera });
@@ -651,6 +646,7 @@ const calculateScore = async (req, res) => {
           console.error('Institución no encontrada', { id_institucion: masterCareer[j].id_institucion });
           continue;
         }
+        console.log('Requisitos de la carrera:', infoCarrera.req_ranking, infoCarrera.req_nem, infoCarrera.req_lenguaje, infoCarrera.req_matematica1, infoCarrera.req_matematica2, infoCarrera.req_ciencias, infoCarrera.req_historia);
         const puntaje =
             (userScores.ranking || 0) * (infoCarrera.req_ranking || 0) +
             (userScores.nem || 0) * (infoCarrera.req_nem || 0) +
@@ -835,10 +831,10 @@ const changeScores = async ( req , res) => {
       });
     }
 
-    if ([matematica1, matematica2,  lenguaje, ciencias, historia, ranking, nem].some(v => v < 350 || v > 1000)) {
+    if ([matematica1, matematica2,  lenguaje, ciencias, historia, ranking, nem].some(v => v < 450 || v > 1000)) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({ 
         success: false,
-        message: 'Los puntajes no pueden ser menores que 350 o mayores que 1000 '
+        message: 'Los puntajes no pueden ser menores que 450 o mayores que 1000 '
       }); 
     }
 
@@ -927,7 +923,7 @@ const getInterestAreas = async (req,res) => {
 }
 
 const getCareers = async (req, res) => {
-  const { id_area_carrera, id_tipo_institucion } = req.query;
+  const { id_area_carrera, id_tipo_institucion, region_sede } = req.query;
   try {
     // Validate id_tipo_institucion
     const tipoInstitucion = Number(id_tipo_institucion);
@@ -943,6 +939,9 @@ const getCareers = async (req, res) => {
     };
     if (id_area_carrera) {
       where.id_area_carrera = id_area_carrera;
+    }
+    if(region_sede){
+      where.region_sede = region_sede;
     }
 
     const careers = await Maestra_Carreras.findAll({
