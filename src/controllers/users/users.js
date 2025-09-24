@@ -277,6 +277,7 @@ const createUser = async (req, res) => {
         telefono,
         fecha_nacimiento,
         genero,
+        createdAt: Sequelize.literal('GETDATE()')
       });
       // Crear la contraseña asociada al usuario
       await Password.create({
