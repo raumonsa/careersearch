@@ -152,6 +152,14 @@ const Users = sequelize.define('usuarios_registrados', {
       model: Location,
       key: 'id_region'
     }
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    allowNull: false
+  },
+  updatedAt: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   schema: 'cs',
@@ -448,6 +456,14 @@ const Simulaciones = sequelize.define('carreras_simulacion',{
       key: 'id_carrera'
     }
   },
+  region_sede_id:{
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  fecha_simulacion:{
+    type: DataTypes.DATE,
+    allowNull: false,
+  },
   id_institucion:{
     type: DataTypes.INTEGER,
     allowNull: true,
@@ -455,6 +471,10 @@ const Simulaciones = sequelize.define('carreras_simulacion',{
   nombre_carrera:{
     type: DataTypes.STRING(100),
     allowNull: true,
+  },
+  puntaje:{
+    type: DataTypes.INTEGER,
+    allowNull: false,
   }
 },{
   schema: 'cs',

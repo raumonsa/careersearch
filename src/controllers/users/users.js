@@ -169,6 +169,53 @@ const getPasswords = async (req, res, next) => {
   }
 }
 
+const changePassword = async (req, res) => {
+  const  {email}  = req.params;
+  const { pass, newPass, newPass2 } = req.body;
+  try {
+    
+    const user = await findUserByEmail(email);
+    if (!user) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'Usuario no encontrado',
+        success: false
+      });
+    }
+    const passwordRecord = await Password.findOne({ where: { id_usuario: user.id_usuario } });
+    if (!passwordRecord) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'Registro de contraseña no encontrado',
+        success: false
+      });
+    }
+    if (pass !== passwordRecord.pass) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'La contraseña actual es incorrecta',
+        success: false
+      });
+    }
+    if (newPass !== newPass2) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'Las nuevas contraseñas no coinciden',
+        success: false
+      });
+    }
+    await Password.update({
+      pass: newPass,
+      pass2: newPass2
+    }, { 
+      where: { id_usuario: user.id_usuario } 
+    });
+    res.status(HttpStatusCode.OK).json({
+      message: 'Contraseña actualizada exitosamente',
+      success: true
+    });
+    
+  } catch (error) {
+    errorHandler(error, req, res);
+  }
+}
+
 const getLocations = async(req, res, next) => {
   const page = parseInt(req.query.page) || DEFAULT_PAGE
   const perPage = req.query.per_page ? parseInt(req.query.per_page) : ITEMS_PER_PAGE
@@ -213,8 +260,17 @@ const createUser = async (req, res) => {
         success: false
       });
     }
-    // Crear el usuario
-      const nuevoUsuario = await Users.create({
+
+    const userExist = await findUserByEmail(email)
+
+    if(userExist){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'El email ya está registrado',
+        success: false
+      })
+    }
+
+    const nuevoUsuario = await Users.create({
         nombre,
         apellido,
         email,
@@ -276,6 +332,7 @@ const editUser = async (req , res) => {
       genero,
       id_region: ciudad.id_region,
       id_ciudad: ciudad.id_ciudad,
+      updatedAt: Sequelize.literal('GETDATE()')
     },{
       where:{id_usuario:user.id_usuario}
     });
@@ -664,16 +721,17 @@ const calculateScore = async (req, res) => {
             cumple = 'cumple';
           }
 
-          await Simulaciones.create({
+          const newSimulation = await Simulaciones.create({
             id_usuario: user.id_usuario,
             id_carrera: infoCarrera.id_carrera,
             id_institucion: infoCarrera.id_institucion,
-            region_sede_id: infoCarrera.region_sede_id,
-            fecha_simulacion: moment().format('YYYY-MM-DD'),
+            region_sede_id: masterCareer[j].region_sede_id,
+            fecha_simulacion: sequelize.literal('GETDATE()'),
             nombre_carrera: masterCareer[j].nombre_carrera,
+            puntaje: Math.trunc(puntaje),
           });
 
-          console.log('Simulación creada para el usuario:', user.email, ' con puntaje:', puntaje);
+          console.log(newSimulation);
         carreras.push({
           id_carrera: masterCareer[j].id_carrera,
           id_institucion: masterCareer[j].id_institucion,
@@ -978,7 +1036,7 @@ const getUserCareers = async (req, res) => {
           Area_Carrera.findOne({ where: { id_area_carrera } }),
           Maestra_Carreras.findOne({ where: { id_carrera } }),
         ]);
-        return {id_carrera:carrera?.id_carrera, area: area?.nombre_area, nombreCarrera: carrera?.nombre_carrera };
+        return { id_carrera:carrera?.id_carrera,id_area_carrera:area.id_area_carrera, area: area?.nombre_area, nombreCarrera: carrera?.nombre_carrera };
       }),
     ]);
 
@@ -989,7 +1047,7 @@ const getUserCareers = async (req, res) => {
       institucion,
       id_tipo_institucion: user.id_tipo_institucion,
       ...careersData[0],
-      ...(careersData[1] && { area2: careersData[1].area, nombreCarrera2: careersData[1].nombreCarrera }),
+      ...(careersData[1] && { area2: careersData[1].area, nombreCarrera2: careersData[1].nombreCarrera, id_area_carrera2: careersData[1].id_area_carrera, id_carrera2: careersData[1].id_carrera  }),
     };
 
     res.status(HttpStatusCode.OK).json({ success: true, data });
@@ -1252,5 +1310,6 @@ export {
   changeScores,
   getInterests,
   editUser,
-  getNews
+  getNews,
+  changePassword
 }

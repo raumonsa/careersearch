@@ -18,7 +18,8 @@ import {
   getInterests,
   editUser,
   getPuntajeHistorico,
-  getNews
+  getNews,
+  changePassword
 } from '../controllers/users/users.js'
 
 const router = express.Router()
@@ -30,6 +31,7 @@ router.get(`${baseUrl}/first/:email`, getUserFirstStage)
 router.post(`${baseUrl}/create`, createUser)
 router.put(`${baseUrl}/update/:actualEmail`, editUser)
 router.get(`${baseUrl}/pass`, getPasswords)
+router.put(`${baseUrl}/change-password/:email`, changePassword)
 router.get(`${baseUrl}/interest-areas`, getInterestAreas)
 router.get(`${baseUrl}/interests`, getInterests)
 router.put(`${baseUrl}/interests/:email`, setInterests)
