@@ -755,7 +755,13 @@ const calculateScore = async (req, res) => {
           cumple,
           pond_min_postulacion: infoCarrera.pond_min_postulacion,
           vac_1er: infoCarrera.vac_1er,
-
+          req_ranking: infoCarrera.req_ranking,
+          req_nem: infoCarrera.req_nem,
+          req_lenguaje: infoCarrera.req_lenguaje,
+          req_matematica1: infoCarrera.req_matematica1,
+          req_matematica2: infoCarrera.req_matematica2,
+          req_ciencias: infoCarrera.req_ciencias,
+          req_historia: infoCarrera.req_historia,
         });
       }
     }
@@ -1142,10 +1148,29 @@ const setInterests = async (req, res) => {
       ia_2: ia2,
       ia_3: ia3,
       ia_4: ia4,
+      created_at: new Date(),
+      updated_at: new Date()
     })
     res.status(HttpStatusCode.OK).json({ success: true, newInterest });
 
     
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const getUserInterests = async (req, res) => {
+  const {email} = req.params;
+  try {
+    const user = await findUserByEmail(email);
+    if (!user) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no encontrado' });
+    const interests = await InteresesUsuario.findOne({
+      where: {id_usuario : user.id_usuario},
+      attributes: ['ip_1', 'ip_2', 'ip_3', 'ip_4', 'ia_1', 'ia_2', 'ia_3', 'ia_4']
+    })
+    if (!interests) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no tiene intereses registrados' });
+    res.status(HttpStatusCode.OK).json({ success: true, interests });
+
   } catch (error) {
     errorHandler(error, req, res)
   }
@@ -1310,6 +1335,7 @@ export {
   login,
   changeScores,
   getInterests,
+  getUserInterests,
   editUser,
   getNews,
   changePassword
