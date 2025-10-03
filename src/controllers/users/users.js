@@ -726,7 +726,6 @@ const calculateScore = async (req, res) => {
           where: { id_carrera: masterCareer[j].id_carrera , id_tipo_institucion: masterCareer[j].id_tipo_institucion, comuna_sede: masterCareer[j].comuna_sede, id_institucion: masterCareer[j].id_institucion },
         });
         console.log('Info Maestra Carrera: ', masterCareer[j].id_institucion);
-        console.log('ID Info Carrera: ', infoCarrera.id_institucion);
         console.log('Procesando carrera:', masterCareer[j].nombre_carrera , ' ID:', masterCareer[j].id_carrera, 'nombre_institucion', masterCareer[j].nombre_institucion, ' Tipo Institución:', masterCareer[j].id_tipo_institucion, ' Comuna Sede:', masterCareer[j].comuna_sede);
         if (!infoCarrera) {
           console.error('Información de carrera no encontrada', { id_carrera: masterCareer[j].id_carrera });
