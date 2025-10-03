@@ -28,6 +28,7 @@ import { Op, Sequelize, col } from 'sequelize'
 // const moment = require('moment')
 import moment from 'moment'
 import bcrypt from 'bcryptjs';
+import { sendPasswordResetEmail } from '../../util/mailer-send.js'
 
 
 const dict = { á: 'a', Á: 'A', é: 'e', É: 'E', ó: 'o', Ó: 'O', í: 'i', Í: 'I', ñ: 'n', Ñ: 'N', ü: 'u' }
@@ -194,6 +195,41 @@ const changePassword = async (req, res) => {
         success: false
       });
     }
+    if (newPass !== newPass2) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'Las nuevas contraseñas no coinciden',
+        success: false
+      });
+    }
+    await Password.update({
+      pass: newPass,
+      pass2: newPass2
+    }, { 
+      where: { id_usuario: user.id_usuario } 
+    });
+    res.status(HttpStatusCode.OK).json({
+      message: 'Contraseña actualizada exitosamente',
+      success: true
+    });
+    
+  } catch (error) {
+    errorHandler(error, req, res);
+  }
+}
+
+const recoverPassword = async (req, res) => {
+  const  {email}  = req.params;
+  const { newPass,newPass2 } = req.body;
+  try {
+    
+    const user = await findUserByEmail(email);
+    if (!user) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        message: 'Usuario no encontrado',
+        success: false
+      });
+    }
+    
     if (newPass !== newPass2) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({
         message: 'Las nuevas contraseñas no coinciden',
@@ -1313,6 +1349,26 @@ const getNews = async (req, res, next) => {
   }
 };
 
+const sendRecoveryPasswordEmail = async (req, res) => {
+  const { email } = req.body;
+  try {
+    if (!email) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: 'El correo es obligatorio'
+      });
+    }
+    
+    await sendPasswordResetEmail(email);
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: 'Se ha enviado un correo con la nueva contraseña'
+    });
+  } catch (error) {
+    errorHandler(error, req, res);
+  }
+};
 export {
   getUsers,
   getPasswords,
@@ -1338,5 +1394,7 @@ export {
   getUserInterests,
   editUser,
   getNews,
-  changePassword
+  changePassword,
+  sendRecoveryPasswordEmail,
+  recoverPassword
 }

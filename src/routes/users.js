@@ -20,7 +20,9 @@ import {
   getPuntajeHistorico,
   getNews,
   changePassword,
-  getUserInterests
+  getUserInterests,
+  sendRecoveryPasswordEmail,
+  recoverPassword
 } from '../controllers/users/users.js'
 
 const router = express.Router()
@@ -52,6 +54,8 @@ router.get(`${baseUrl}/homecareers/:email`, getHomeCareers )
 router.get(`${baseUrl}/news`, getNews )
 router.get(`${baseUrl}/history-points/:id_carrera/:id_institucion/:comuna_sede`, getPuntajeHistorico )
 router.post(`${baseUrl}/login`, login)
+router.post(`${baseUrl}/recovery-password`,sendRecoveryPasswordEmail)
+router.put(`${baseUrl}/recovery-password/:email`, recoverPassword)
 
 
 
