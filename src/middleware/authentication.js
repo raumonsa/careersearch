@@ -5,18 +5,18 @@
 
 const isAuthenticated = async (req, res, next) => {
   return next()
-  // if (req.path === '/api/v1/unapp-api/users' || !tok) {
+  // if (req.path === '/api/v1/unapp-api/users/create' || !tok) {
   //   return next()
   // }
 
-  // // const auth = req.headers['x-access-token']
+  // const auth = req.headers['x-access-token']
   // console.log('req ::::: ', req)
   // const authHeader = req.get('Authorization')
   // const authHeader2 = req.get('x-access-token')
-  // // console.log(' auth :::::: ', auth)
+  // console.log(' auth :::::: ', auth)
   // console.log(' authHeader :::::: ', authHeader)
   // console.log('authHeader2 :::: ', authHeader2)
-  // // console.log('req :::: ', req.get('authorization'))
+  // console.log('req :::: ', req.get('authorization'))
   // if (!authHeader) {
   //   const error = new Error('Not authorization header.')
   //   error.statusCode = HttpStatusCode.UNAUTHORIZED
