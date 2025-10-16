@@ -484,8 +484,8 @@ const academicPreferences = async (req, res) => {
     if (!region_preferencia || !id_tipo_institucion || !id_area_carrera || !id_carrera) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({
         success: false,
-        message: 'Los campos id_carrera, id_area_carrera, region_preferencia y tipo_institucion son obligatorios'
-      })
+        message: "Falta agregar tu carrera",
+      });
     }
 
     const user = await findUserByEmail(email)
@@ -1096,9 +1096,9 @@ const getInterests = async (req, res) => {
 
 const setInterests = async (req, res) => {
   const { email } = req.params
-  const { ip1, ip2, ip3, ip4, ia1, ia2, ia3, ia4 } = req.body
-  const ips = [ip1, ip2, ip3, ip4]
-  const ias = [ia1, ia2, ia3, ia4]
+  const { ip_1, ip_2, ip_3, ip_4, ia_1, ia_2, ia_3, ia_4 } = req.body
+  const ips = [ip_1, ip_2, ip_3, ip_4]
+  const ias = [ia_1, ia_2, ia_3, ia_4]
 
   const ipUniques = new Set(ips).size === ips.length
   const iaUniques = new Set(ias).size === ias.length
@@ -1132,14 +1132,14 @@ const setInterests = async (req, res) => {
 
     const newInterest = await InteresesUsuario.create({
       id_usuario: user.id_usuario,
-      ip_1: ip1,
-      ip_2: ip2,
-      ip_3: ip3,
-      ip_4: ip4,
-      ia_1: ia1,
-      ia_2: ia2,
-      ia_3: ia3,
-      ia_4: ia4,
+      ip_1: ip_1,
+      ip_2: ip_2,
+      ip_3: ip_3,
+      ip_4: ip_4,
+      ia_1: ia_1,
+      ia_2: ia_2,
+      ia_3: ia_3,
+      ia_4: ia_4,
       created_at: new Date(),
       updated_at: new Date()
     })

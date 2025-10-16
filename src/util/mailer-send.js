@@ -14,11 +14,14 @@ const sentFrom = new Sender("no-reply@careersearch.cl", "CareerSearch");
 
 export async function sendPasswordResetEmail(userEmail) {
   // Link directo a la vista de tu app (ej: app móvil o web)
-  // const resetLink = `http://localhost:5173/reset-password?email=${encodeURIComponent(userEmail)}`; // o deep link: miapp://reset-password
-  const resetLink = `careersearchapp://reset-password?email=${encodeURIComponent(userEmail)}`
+  // const resetLink = `http://localhost:5173/reset-password`; // o deep link: miapp://reset-password
+  const resetLink = `careersearchapp://reset-password`
   const recipients = [new Recipient(userEmail, "Usuario")];
 
   const user = await findUserByEmail(userEmail);
+  if (!user) {
+    return console.error("Usuario no encontrado ❌");
+  }
 
 const emailParams = new EmailParams()
   .setFrom(sentFrom)
