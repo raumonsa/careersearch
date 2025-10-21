@@ -1,6 +1,0 @@
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: ${bamboo_NAMESPACE}
-  labels:
-    clientes: ${bamboo_CLIENT_NAME}
