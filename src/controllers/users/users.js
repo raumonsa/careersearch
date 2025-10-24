@@ -245,23 +245,13 @@ const recoverPassword = async (req, res) => {
 }
 
 const getLocations = async (req, res, next) => {
-  const page = parseInt(req.query.page) || DEFAULT_PAGE
-  const perPage = req.query.per_page ? parseInt(req.query.per_page) : ITEMS_PER_PAGE
-
   try {
-    const { count, rows } = await Location.findAndCountAll(
-      {
-        distinct: true,
-        limit: perPage,
-        offset: (page - 1) * perPage
-      })
+    const locations = await Location.findAll(
+      )
 
     res.status(HttpStatusCode.OK).json({
       message: 'Fetched Locations successfully.',
-      results: rows,
-      next: (perPage * page < count && perPage > 0) ? page + 1 : null,
-      previous: page > 1 ? page - 1 : null,
-      count
+      results: locations,
     })
   } catch (error) {
     errorHandler(error, req, res, next)
