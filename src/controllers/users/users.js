@@ -600,10 +600,22 @@ const academicPreferences = async (req, res) => {
 const userScores = async (req, res) => {
   const { email } = req.params
   const { mat, mat2, leng, ciencias, historia, ranking, nem } = req.body
+
+  // Helper: parsea y normaliza números; '' | null | undefined => null
+  const parseNum = (v) => {
+    if (v === undefined || v === null) return null
+    if (typeof v === 'string') {
+      const t = v.trim()
+      if (t === '') return null
+      const n = Number(t)
+      return Number.isFinite(n) ? n : NaN
+    }
+    const n = Number(v)
+    return Number.isFinite(n) ? n : NaN
+  }
+
   try {
-    const user = await Users.findOne({
-      where: { email: email }
-    })
+    const user = await Users.findOne({ where: { email } })
     if (!user) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({
         success: false,
@@ -611,35 +623,72 @@ const userScores = async (req, res) => {
       })
     }
 
-    if (!mat || !mat2 || !leng || !ciencias || !historia || !ranking || !nem) {
+    // Normalizar entradas
+    const vMat  = parseNum(mat)
+    const vLeng = parseNum(leng)
+    const vRank = parseNum(ranking)
+    const vNem  = parseNum(nem)
+
+    const vMat2 = parseNum(mat2)
+    const vCie  = parseNum(ciencias)
+    const vHis  = parseNum(historia)
+
+    // Validar requeridos presentes y numéricos
+    if ([vMat, vLeng, vRank, vNem].some(v => v === null || Number.isNaN(v))) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({
-        success: true,
-        message: 'Todos los campos de puntaje son obligatorios'
+        success: false,
+        message: 'Los campos mat, leng, ranking y nem son obligatorios y deben ser numéricos'
       })
     }
 
-    if ([mat, mat2, leng, ciencias, historia, ranking, nem].some(v => v < 450 || v > 1000)) {
+    // Validar rango solo en requeridos
+    if (![vMat, vLeng, vRank, vNem].every(v => v >= 150 && v <= 1000)) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({
         success: false,
-        message: 'Los puntajes no pueden ser menores que 450 o mayores que 1000 '
+        message: 'Los puntajes requeridos deben estar entre 150 y 1000'
+      })
+    }
+
+    // Validar opcionales solo si vienen con valor
+    const optionals = [
+      ['mat2', vMat2],
+      ['ciencias', vCie],
+      ['historia', vHis]
+    ]
+    const invalidOptional = optionals.find(([_, v]) => v !== null && (Number.isNaN(v) || v < 150 || v > 1000))
+    if (invalidOptional) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: `El puntaje de ${invalidOptional[0]} debe estar entre 150 y 1000 cuando se envía`
       })
     }
 
     const newScores = await PuntajesUsuario.create({
       id_usuario: user.id_usuario,
-      matematica1: mat,
-      matematica2: mat2,
-      lenguaje: leng,
-      ciencias: ciencias,
-      historia: historia,
-      ranking: ranking,
-      nem: nem
+      matematica1: vMat,
+      matematica2: vMat2 ?? 0,
+      lenguaje: vLeng,
+      ciencias: vCie ?? 0,
+      historia: vHis ?? 0,
+      ranking: vRank,
+      nem: vNem
     })
+
+    // No devolver id ni id_usuario
+    const respuesta = {
+      matematica1: newScores.matematica1,
+      matematica2: newScores.matematica2,
+      lenguaje: newScores.lenguaje,
+      ciencias: newScores.ciencias,
+      historia: newScores.historia,
+      ranking: newScores.ranking,
+      nem: newScores.nem
+    }
 
     res.status(HttpStatusCode.OK).json({
       success: true,
       message: 'Puntajes registrados con exito',
-      data: newScores
+      data: respuesta
     })
   } catch (error) {
     errorHandler(error, req, res)
@@ -776,43 +825,6 @@ const calculateScore = async (req, res) => {
     errorHandler(error, req, res)
   }
 }
-// const puntaje =
-//             (userScores.ranking || 0) * (career.req_ranking || 0) +
-//             (userScores.nem || 0) * (career.req_nem || 0) +
-//             (userScores.lenguaje || 0) * (career.req_lenguaje || 0) +
-//             (userScores.matematica1 || 0) * (career.req_matematica1 || 0) +
-//             (userScores.matematica2 || 0) * (career.req_matematica2 || 0) +
-//             (userScores.ciencias || 0) * (career.req_ciencias || 0) +
-//             (userScores.historia || 0) * (career.req_historia || 0);
-
-//           let porcentajeAceptacion = Math.trunc((puntaje / career.ultimo_matriculado) * 100);
-//           let cumple = 'no cumple';
-
-//           if (puntaje >= career.ultimo_matriculado) {
-//             porcentajeAceptacion = 100;
-//             cumple = 'cumple';
-//           }
-
-//  simulaciones.push({
-//             id_carrera: career.id_carrera,
-//             id_institucion: career.id_institucion,
-//             nombreCarrera: masterCareer.nombre_carrera,
-//             sede: masterCareer.comuna_sede,
-//             semestres: career.duracion_carrera_semestres,
-//             nombreInstitucion: career.nombre_institucion,
-//             porcentajeAceptacion,
-//             puntajeSimulacion: Math.trunc(puntaje),
-//             arancel: career.valor_arancel,
-//             ultimo_matriculado: career.ultimo_matriculado,
-//             porcFaltante: 100 - porcentajeAceptacion,
-//             modalidad: career.modalidad,
-//             institucion_acreditada: career.institucion_acreditada,
-//             carrera_acreditada: career.carrera_acreditada,
-//             logo_institucion: institution.url_logo,
-//             portad_institucion: institution.url_portada,
-//             url_institucion: institution.url_web,
-//             cumple
-//           });
 
 export const getPuntajeHistorico = async (req, res) => {
   const { id_carrera, id_institucion, comuna_sede } = req.params
@@ -873,10 +885,22 @@ const getScores = async (req, res) => {
 const changeScores = async (req, res) => {
   const { email } = req.params
   const { matematica1, matematica2, lenguaje, ciencias, historia, ranking, nem } = req.body
+
+  // Normalizador: '' | null | undefined => null; números válidos => Number; inválidos => NaN
+  const parseNum = (v) => {
+    if (v === undefined || v === null) return null
+    if (typeof v === 'string') {
+      const t = v.trim()
+      if (t === '') return null
+      const n = Number(t)
+      return Number.isFinite(n) ? n : NaN
+    }
+    const n = Number(v)
+    return Number.isFinite(n) ? n : NaN
+  }
+
   try {
-    const user = await Users.findOne({
-      where: { email: email }
-    })
+    const user = await Users.findOne({ where: { email } })
     if (!user) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({
         success: false,
@@ -884,36 +908,75 @@ const changeScores = async (req, res) => {
       })
     }
 
-    if (!matematica1 || !matematica2 || !lenguaje || !ciencias || !historia || !ranking || !nem) {
+    // Parsear requeridos
+    const vMat1 = parseNum(matematica1)
+    const vLeng = parseNum(lenguaje)
+    const vRank = parseNum(ranking)
+    const vNem  = parseNum(nem)
+
+    // Parsear opcionales
+    const vMat2 = parseNum(matematica2)
+    const vCie  = parseNum(ciencias)
+    const vHis  = parseNum(historia)
+
+    // Validar requeridos presentes y numéricos
+    if ([vMat1, vLeng, vRank, vNem].some(v => v === null || Number.isNaN(v))) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({
         success: false,
-        message: 'Todos los campos de puntaje son obligatorios'
+        message: 'matematica1, lenguaje, ranking y nem son obligatorios y deben ser numéricos'
       })
     }
 
-    if ([matematica1, matematica2, lenguaje, ciencias, historia, ranking, nem].some(v => v < 450 || v > 1000)) {
+    // Validar rango de requeridos
+    if (![vMat1, vLeng, vRank, vNem].every(v => v >= 150 && v <= 1000)) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({
         success: false,
-        message: 'Los puntajes no pueden ser menores que 450 o mayores que 1000 '
+        message: 'Los puntajes requeridos deben estar entre 150 y 1000'
       })
     }
 
-    const newScores = await PuntajesUsuario.update({
-      id_usuario: user.id_usuario,
-      matematica1: matematica1,
-      matematica2: matematica2,
-      lenguaje: lenguaje,
-      ciencias: ciencias,
-      historia: historia,
-      ranking: ranking,
-      nem: nem
-    }, {
+    // Validar opcionales solo si vienen
+    const optionals = [
+      ['matematica2', vMat2],
+      ['ciencias', vCie],
+      ['historia', vHis]
+    ]
+    const invalidOptional = optionals.find(([_, v]) => v !== null && (Number.isNaN(v) || v < 150 || v > 1000))
+    if (invalidOptional) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: `El puntaje de ${invalidOptional[0]} debe estar entre 150 y 1000 cuando se envía`
+      })
+    }
+
+    // Construir payload solo con campos a actualizar
+    const updateData = {
+      matematica1: vMat1,
+      lenguaje: vLeng,
+      ranking: vRank,
+      nem: vNem,
+      matematica2: vMat2 ?? 0,
+      ciencias: vCie ?? 0,
+      historia: vHis ?? 0
+    }
+    if (vMat2 !== null) updateData.matematica2 = vMat2
+    if (vCie  !== null) updateData.ciencias    = vCie
+    if (vHis  !== null) updateData.historia    = vHis
+
+    const [affected] = await PuntajesUsuario.update(updateData, {
       where: { id_usuario: user.id_usuario }
+    })
+
+    if (affected === 0) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: 'El usuario no tiene puntajes registrados para actualizar'
+      })
     }
-    )
+
     res.status(HttpStatusCode.OK).json({
       success: true,
-      message: 'Puntajes actualizados con exito'
+      message: 'Puntajes actualizados con éxito'
     })
   } catch (error) {
     errorHandler(error, req, res)
