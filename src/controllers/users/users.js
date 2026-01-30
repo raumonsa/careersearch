@@ -12,7 +12,8 @@ import {
   InteresAcademico,
   Info_Instituciones,
   PuntajesHistoricos,
-  News
+  News,
+  Becas
 } from '../../models/users/users.js'
 import {
   Features, Permission
@@ -27,6 +28,7 @@ import { sequelize } from '../../util/database.js'
 import { Op, Sequelize } from 'sequelize'
 // const moment = require('moment')
 import { sendPasswordResetEmail } from '../../util/mailer-send.js'
+import { Metricas } from '../../models/users/feedback.js'
 
 // const dict = { á: 'a', Á: 'A', é: 'e', É: 'E', ó: 'o', Ó: 'O', í: 'i', Í: 'I', ñ: 'n', Ñ: 'N', ü: 'u' }
 // const JwtSecret = 'UnappKey2024'
@@ -1160,10 +1162,9 @@ const setInterests = async (req, res) => {
     const user = await findUserByEmail(email)
     if (!user) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no encontrado' })
 
-    const interesUser = await InteresesUsuario.findOne({
-      where: { id_usuario: user.id_usuario }
-    })
-    if (interesUser) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario ya tiene sus intereses registrados' })
+    // Validar que no haya duplicados
+    if (!ipUniques) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Los Intereses Personales no pueden estar duplicados' })
+    if (!iaUniques) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Los Intereses Academicos no pueden estar duplicados' })
 
     const interestPers = await InteresPersonal.findAll({
       where: {
@@ -1172,7 +1173,7 @@ const setInterests = async (req, res) => {
         }
       }
     })
-    if (interestPers.length < ips.length) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Uno o mas Intereses Personales no fueron encontrados o estan duplicados' })
+    if (interestPers.length < ips.length) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Uno o mas Intereses Personales no fueron encontrados' })
 
     const interestAcad = await InteresAcademico.findAll({
       where: {
@@ -1181,8 +1182,29 @@ const setInterests = async (req, res) => {
         }
       }
     })
-    if (interestAcad.length < ias.length) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Uno o mas Intereses Academicos no fueron encontrados o estan duplicados' })
+    if (interestAcad.length < ias.length) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Uno o mas Intereses Academicos no fueron encontrados' })
 
+    const interesUser = await InteresesUsuario.findOne({
+      where: { id_usuario: user.id_usuario }
+    })
+
+    if (interesUser) {
+      // Usuario ya tiene intereses, actualizar
+      await interesUser.update({
+        ip_1: ip_1,
+        ip_2: ip_2,
+        ip_3: ip_3,
+        ip_4: ip_4,
+        ia_1: ia_1,
+        ia_2: ia_2,
+        ia_3: ia_3,
+        ia_4: ia_4,
+        updated_at: new Date()
+      })
+      return res.status(HttpStatusCode.OK).json({ success: true, message: 'Intereses actualizados exitosamente', data: interesUser })
+    }
+
+    // Usuario no tiene intereses, crear nuevos
     const newInterest = await InteresesUsuario.create({
       id_usuario: user.id_usuario,
       ip_1: ip_1,
@@ -1196,7 +1218,7 @@ const setInterests = async (req, res) => {
       created_at: new Date(),
       updated_at: new Date()
     })
-    res.status(HttpStatusCode.OK).json({ success: true, newInterest })
+    res.status(HttpStatusCode.OK).json({ success: true, message: 'Intereses creados exitosamente', data: newInterest })
   } catch (error) {
     errorHandler(error, req, res)
   }
@@ -1285,6 +1307,194 @@ const getHomeCareers = async (req, res) => {
     res.status(HttpStatusCode.OK).json({
       message: 'Fetched User Careers successfully.',
       simulaciones
+    })
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const getAcreditacionInfo = async (req, res) => {
+
+  try {
+   
+    const info = await sequelize.query(`
+     SELECT
+      nombre_institucion,
+      acreditacion,
+      adscrita_a_gratuidad,
+      id_tipo_institucion,
+      region_sede,
+      url_logo
+      FROM cs.maestra_instituciones
+    `, {
+      type: sequelize.QueryTypes.SELECT
+    })
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: 'Acreditaciones obtenidas exitosamente',
+      results: info,
+    })
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+const getAdmisionEspecial = async (req, res) => {
+
+  try {
+   
+    const info = await sequelize.query(`
+    SELECT DISTINCT
+      nombre_institucion,
+      url_admision_especial,
+      url_logo
+      FROM cs.maestra_instituciones
+      WHERE id_tipo_institucion = 1 AND url_admision_especial IS NOT NULL
+    `, {
+      type: sequelize.QueryTypes.SELECT
+    })
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: 'Admisiones especiales obtenidas exitosamente',
+      results: info,
+    })
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const sumInfoMetrics = async (req, res) => {
+  const {card_description} = req.body
+  try {
+    const metric = await Metricas.update({
+      views: sequelize.literal('views+1'),
+      last_view: new Date()
+    }, {
+      where: { card_description }
+    })
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: 'Metrica sumada correctamente',
+      results: metric,
+    })
+    
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const getBecasInfo = async (req, res) => {
+
+  try {
+    const becas = await Becas.findAll()
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: 'Becas obtenidas exitosamente',
+      results: becas,
+    })
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const getCareersInfo = async (req, res) => {
+
+  try {
+    const careers = await sequelize.query(`
+      select
+        distinct
+        a.id_carrera,
+        a.nombre_carrera,
+        a.nombre_institucion,
+        a.id_tipo_institucion,
+        a.region_sede,
+        a.comuna_sede,
+        b.ultimo_matriculado
+        from cs.maestra_carreras a
+        left join cs.info_carreras b
+        on (a.id_carrera = b.id_carrera and a.id_institucion = b.id_institucion
+        and a.id_tipo_institucion = b.id_tipo_institucion and a.comuna_sede = b.comuna_sede)
+        order by id_tipo_institucion;
+    `, {
+      type: sequelize.QueryTypes.SELECT
+    })
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: 'Carreras obtenidas exitosamente',
+      results: careers,
+    })
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const compareSimulations = async (req, res) => {
+  const { email } = req.params
+  try {
+    const user = await findUserByEmail(email)
+    if (!user) return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no encontrado' })
+
+    const rows = await sequelize.query(`
+      WITH q AS (
+        SELECT
+          c.nombre_institucion AS Casa_Estudio,
+          d.institucion_acreditada AS Acreditada,
+          b.nombre_carrera AS Carrera,
+          c.comuna_sede AS Sede,
+          d.region_sede,
+          d.valor_arancel,
+          d.ultimo_matriculado,
+          b.puntaje,
+          ROW_NUMBER() OVER (
+            PARTITION BY b.id_carrera, b.id_institucion, b.region_sede_id
+            ORDER BY d.valor_arancel ASC
+          ) AS rn
+        FROM cs.usuarios_registrados a
+        INNER JOIN cs.carreras_simulacion b
+          ON a.id_usuario = b.id_usuario
+        INNER JOIN cs.maestra_carreras c
+          ON b.id_carrera = c.id_carrera
+          AND b.id_institucion = c.id_institucion
+          AND b.region_sede_id = c.region_sede_id
+        INNER JOIN cs.info_carreras d
+          ON c.id_carrera = d.id_carrera
+          AND c.id_institucion = d.id_institucion
+          AND c.id_tipo_institucion = d.id_tipo_institucion
+          AND c.region_sede_id = d.region_sede_id
+        WHERE a.id_usuario = :id_usuario
+      )
+      SELECT
+        Casa_Estudio,
+        Acreditada,
+        Carrera,
+        Sede,
+        region_sede,
+        valor_arancel,
+        ultimo_matriculado,
+        puntaje
+      FROM q
+      WHERE rn = 1
+      ORDER BY Carrera, valor_arancel ASC
+    `, {
+      replacements: { id_usuario: user.id_usuario },
+      type: sequelize.QueryTypes.SELECT
+    })
+
+    if (!rows || rows.length === 0) {
+      return res.status(HttpStatusCode.OK).json({
+        success: true,
+        message: 'El usuario no tiene simulaciones registradas',
+        data: []
+      })
+    }
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: 'Simulaciones comparadas exitosamente',
+      data: rows
     })
   } catch (error) {
     errorHandler(error, req, res)
@@ -1397,5 +1607,11 @@ export {
   getNews,
   changePassword,
   sendRecoveryPasswordEmail,
-  recoverPassword
+  recoverPassword,
+  compareSimulations,
+  getAcreditacionInfo,
+  getBecasInfo,
+  getCareersInfo,
+  getAdmisionEspecial,
+  sumInfoMetrics
 }

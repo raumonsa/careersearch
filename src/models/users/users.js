@@ -791,6 +791,44 @@ const News = sequelize.define('noticias', {
 }
 )
 
+const Becas = sequelize.define('info_becas', {
+  ID: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true
+  },
+  nombre_beca: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+  },
+  tipo_beca: {
+    type: DataTypes.STRING(50),
+    allowNull: false
+  },
+  aplica_en: {
+    type: DataTypes.STRING(50),
+    allowNull: false
+  },
+  otorgada_por: {
+    type: DataTypes.STRING(50),
+    allowNull: false
+  },
+  dirigido_a: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+  },
+  descripcion: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+  },
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+}
+)
+
 export {
   Users,
   Roles,
@@ -810,5 +848,6 @@ export {
   InteresPersonal,
   InteresAcademico,
   PuntajesHistoricos,
-  News
+  News,
+  Becas
 }
