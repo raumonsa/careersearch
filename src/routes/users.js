@@ -27,7 +27,9 @@ import {
   getAcreditacionInfo,
   getBecasInfo,
   getCareersInfo,
-  getAdmisionEspecial
+  getAdmisionEspecial,
+  getRecommendation,
+  getAcceptRecommendation
 } from '../controllers/users/users.js'
 
 const router = express.Router()
@@ -52,22 +54,22 @@ router.post(`${baseUrl}/scores/:email`, userScores)
 router.put(`${baseUrl}/scores/:email`, changeScores)
 router.get(`${baseUrl}/scores/:email`, getScores)
 router.post(`${baseUrl}/home/:email`, calculateScore)
-router.get(`${baseUrl}/careers/:email`, getUserCareers )
-router.get(`${baseUrl}/careers`, getCareers )
-router.get(`${baseUrl}/acreditacion`, getAcreditacionInfo )
-router.get(`${baseUrl}/simulations/:email`, getSimulations )
-router.get(`${baseUrl}/homecareers/:email`, getHomeCareers )
-router.get(`${baseUrl}/news`, getNews )
-router.get(`${baseUrl}/history-points/:id_carrera/:id_institucion/:comuna_sede`, getPuntajeHistorico )
+router.get(`${baseUrl}/careers/:email`, getUserCareers)
+router.get(`${baseUrl}/careers`, getCareers)
+router.get(`${baseUrl}/acreditacion`, getAcreditacionInfo)
+router.get(`${baseUrl}/simulations/:email`, getSimulations)
+router.get(`${baseUrl}/homecareers/:email`, getHomeCareers)
+router.get(`${baseUrl}/news`, getNews)
+router.get(`${baseUrl}/history-points/:id_carrera/:id_institucion/:comuna_sede`, getPuntajeHistorico)
 router.post(`${baseUrl}/login`, login)
-router.post(`${baseUrl}/recovery-password`,sendRecoveryPasswordEmail)
+router.post(`${baseUrl}/recovery-password`, sendRecoveryPasswordEmail)
 router.put(`${baseUrl}/recovery-password/:email`, recoverPassword)
 router.get(`${baseUrl}/compare/:email`, compareSimulations)
-router.get(`${baseUrl}/becas`, getBecasInfo )
-router.get(`${baseUrl}/career-search`, getCareersInfo )
+router.get(`${baseUrl}/becas`, getBecasInfo)
+router.get(`${baseUrl}/career-search`, getCareersInfo)
 router.get(`${baseUrl}/admision-especial`, getAdmisionEspecial)
-
-
+router.get(`${baseUrl}/generate-recommendation`, getRecommendation)
+router.get(`${baseUrl}/accept-recommendation`, getAcceptRecommendation)
 
 const users = router
 export default users

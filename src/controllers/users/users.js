@@ -249,7 +249,7 @@ const recoverPassword = async (req, res) => {
 const getLocations = async (req, res, next) => {
   try {
     const locations = await Location.findAll(
-      )
+    )
 
     res.status(HttpStatusCode.OK).json({
       message: 'Fetched Locations successfully.',
@@ -1386,14 +1386,13 @@ const sumInfoMetrics = async (req, res) => {
 }
 
 const getBecasInfo = async (req, res) => {
-
   try {
     const becas = await Becas.findAll()
 
     res.status(HttpStatusCode.OK).json({
       success: true,
       message: 'Becas obtenidas exitosamente',
-      results: becas,
+      results: becas
     })
   } catch (error) {
     errorHandler(error, req, res)
@@ -1401,7 +1400,6 @@ const getBecasInfo = async (req, res) => {
 }
 
 const getCareersInfo = async (req, res) => {
-
   try {
     const careers = await sequelize.query(`
       select
@@ -1424,7 +1422,7 @@ const getCareersInfo = async (req, res) => {
     res.status(HttpStatusCode.OK).json({
       success: true,
       message: 'Carreras obtenidas exitosamente',
-      results: careers,
+      results: careers
     })
   } catch (error) {
     errorHandler(error, req, res)
@@ -1580,6 +1578,145 @@ const sendRecoveryPasswordEmail = async (req, res) => {
     errorHandler(error, req, res)
   }
 }
+
+const getRecommendation = async (req, res, next) => {
+  // eslint-disable-next-line camelcase
+  const user_id = parseInt(req.query.user_id) || false
+  try {
+    // eslint-disable-next-line camelcase
+    if (!user_id) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: 'El id usuario es obligatorio'
+      })
+    }
+
+    await sequelize
+      .query(
+        'EXECUTE cs.sp_recomendar_top3_sector @uid= :id_usuario, @version_modelo=:version;',
+        {
+          replacements: { id_usuario: user_id, version: 'v1' },
+          type: sequelize.QueryTypes.SELECT
+        })
+
+    const rows = await sequelize.query(`
+      WITH user_data AS (
+          SELECT
+              rec.carrera_id,
+              rec.carrera_recomendada,
+              rec.[rank] AS ranking,
+              us.id_region AS region_usuario
+          FROM cs.usuarios_recomendacion rec
+          INNER JOIN cs.usuarios_registrados us
+              ON rec.id_usuario = us.id_usuario
+              AND rec.id_usuario = :user_id 
+              AND rec.version_modelo = :version
+      ),
+      
+      base AS (
+          SELECT
+              a.carrera_id,
+              a.carrera_recomendada,
+              a.ranking,
+              a.region_usuario,
+              b.id_institucion,
+              b.nombre_institucion,
+              b.valor_arancel,
+              b.ultimo_matriculado
+          FROM user_data a
+          INNER JOIN cs.info_carreras b
+              ON a.carrera_id = b.id_carrera
+            AND a.region_usuario = b.region_sede_id
+      ),
+      
+      agg AS (
+          SELECT
+              carrera_id,
+              carrera_recomendada,
+              ranking,
+              region_usuario,
+              COUNT(DISTINCT id_institucion) AS instituciones_imparten_en_region,
+              ROUND(AVG(valor_arancel),0) AS valor_promedio_arancel_en_tu_region,
+              MIN(NULLIF(ultimo_matriculado,0)) AS corte_mas_bajo_en_tu_region
+          FROM base
+          GROUP BY carrera_id, carrera_recomendada, ranking, region_usuario
+      )
+      
+      SELECT
+          a.carrera_id,
+          a.carrera_recomendada,
+          a.ranking,
+          a.region_usuario,
+          a.instituciones_imparten_en_region,
+          a.valor_promedio_arancel_en_tu_region,
+          a.corte_mas_bajo_en_tu_region,
+          x.nombre_institucion as institucion_menor_corte_region
+      FROM agg a
+      CROSS APPLY (
+          SELECT TOP 1 nombre_institucion
+          FROM base b
+          WHERE b.carrera_id = a.carrera_id
+            AND b.region_usuario = a.region_usuario
+            AND b.ultimo_matriculado > 0  
+          ORDER BY b.ultimo_matriculado ASC
+      ) x
+      ORDER BY a.ranking ASC;
+    `, {
+      replacements: { user_id: user_id, version: 'v1' },
+      type: sequelize.QueryTypes.SELECT
+    })
+
+    if (!rows || rows.length === 0) {
+      return res.status(HttpStatusCode.OK).json({
+        success: true,
+        message: 'El usuario no tiene recomendaciones registradas',
+        data: []
+      })
+    }
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: 'Recomendaciones obtenidas exitosamente',
+      data: rows
+    })
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const getAcceptRecommendation = async (req, res) => {
+  // eslint-disable-next-line camelcase
+  const user_id = parseInt(req.query.user_id) || false
+  // eslint-disable-next-line camelcase
+  const career_id = parseInt(req.query.career_id) || false
+  try {
+    // eslint-disable-next-line camelcase
+    if (!user_id || !career_id) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: 'El id usuario o la carrera es obligatorio'
+      })
+    }
+
+    await sequelize
+      .query(
+        'EXECUTE cs.sp_aceptar_recomendacion @uid= :id_usuario, @id_carrera=:id_carrera;',
+        {
+          replacements: { id_usuario: user_id, id_carrera: career_id },
+          type: sequelize.QueryTypes.SELECT
+        })
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: 'Recomendación aceptada exitosamente',
+      data: []
+    })
+  } catch (error) {
+    console.log('Error en getAcceptRecommendation:', error)
+    errorHandler(error, req, res)
+  }
+}
+
 export {
   getUsers,
   getPasswords,
@@ -1613,5 +1750,7 @@ export {
   getBecasInfo,
   getCareersInfo,
   getAdmisionEspecial,
-  sumInfoMetrics
+  sumInfoMetrics,
+  getRecommendation,
+  getAcceptRecommendation
 }
