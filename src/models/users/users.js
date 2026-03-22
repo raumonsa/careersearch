@@ -751,7 +751,11 @@ const PuntajesHistoricos = sequelize.define('evo_ptje_corte_universidades', {
     type: DataTypes.FLOAT,
     allowNull: false
   },
-  prediccion_2026: {
+  corte_2026: {
+    type: DataTypes.FLOAT,
+    allowNull: false
+  },
+  prediccion: {
     type: DataTypes.FLOAT,
     allowNull: false
   }
@@ -826,8 +830,90 @@ const Becas = sequelize.define('info_becas', {
   schema: 'cs',
   freezeTableName: true,
   timestamps: false // Desactiva createdAt y updatedAt
+})
+
+const Segmentacion = sequelize.define('maestra_segmentacion', {
+  ID: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    allowNull: false,
+    primaryKey: true
+  },
+  Categoría: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+  },
+  Descripcion: {
+    type: DataTypes.STRING(50),
+    allowNull: false
+  },
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
 }
 )
+
+const UsuariosNoSaben = sequelize.define('usuarios_no_saben', {
+  id: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    primaryKey: true
+  },
+  id_usuario: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  edad: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  nivel_academico: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  hab_blandas_1: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  hab_blandas_2: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  hab_blandas_3: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  forma_aprendizaje: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  tipo_educacion: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  uso_herramientas: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  otra_region: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  sector_interes: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    allowNull: true
+  }
+
+}, {
+  schema: 'cs',
+  freezeTableName: true,
+  timestamps: false // Desactiva createdAt y updatedAt
+})
 
 export {
   Users,
@@ -849,5 +935,7 @@ export {
   InteresAcademico,
   PuntajesHistoricos,
   News,
-  Becas
+  Becas,
+  Segmentacion,
+  UsuariosNoSaben
 }
