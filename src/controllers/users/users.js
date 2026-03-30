@@ -603,6 +603,8 @@ const academicPreferences = async (req, res) => {
     await user.update({
       id_region_preferencia: region.id_region,
       id_tipo_institucion: id_tipo_institucion,
+      segunda_region_reco: null,
+      tercera_region_reco: null,
     });
 
     if (Number(second_choice) === 0) {
@@ -770,7 +772,6 @@ const userScores = async (req, res) => {
 
 const calculateScore = async (req, res) => {
   const { email } = req.params;
-  const {segunda_region, tercera_region} = req.body;
   const page = parseInt(req.query.page) || DEFAULT_PAGE;
   const perPage = req.query.per_page
     ? parseInt(req.query.per_page)
@@ -820,12 +821,12 @@ const calculateScore = async (req, res) => {
 
     const regionesFiltro = [user.id_region_preferencia];
 
-    if (segunda_region) {
-      regionesFiltro.push(Number(segunda_region));
+    if (user.segunda_region_reco) {
+      regionesFiltro.push(Number(user.segunda_region_reco));
     }
 
-    if (segunda_region && tercera_region) {
-      regionesFiltro.push(Number(tercera_region));
+    if (user.tercera_region_reco) {
+      regionesFiltro.push(Number(user.tercera_region_reco));
     }
 
     const regionFilter =
@@ -833,7 +834,7 @@ const calculateScore = async (req, res) => {
         ? { [Op.in]: regionesFiltro }
         : user.id_region_preferencia;
 
-      console.log("Regiones disponibles para filtro:", user.id_region_preferencia, segunda_region, tercera_region);
+      console.log("Regiones disponibles para filtro:", user.id_region_preferencia, user.segunda_region_reco, user.tercera_region_reco);
 
       console.log("Region filter:", regionFilter);
 
@@ -2081,6 +2082,44 @@ const getSegmentacion = async (req, res) => {
   }
 };
 
+const setOtherRegions = async (req, res) => {
+  const { email } = req.params;
+  const { segunda_region, tercera_region } = req.body;
+  try {
+     
+    const user = await findUserByEmail(email);
+    if (!user) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: "Usuario no encontrado",
+      });
+    }
+    if(!segunda_region && !tercera_region){
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: true,
+        message: "Usuario no tiene otra region de preferencia",
+      });
+    }
+    await Users.update({
+      segunda_region_reco: segunda_region,
+      tercera_region_reco: tercera_region
+    }, {
+      where: { id_usuario: user.id_usuario }
+    });
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: "Regiones actualizadas exitosamente",
+      data: []
+    });
+
+  } catch (error) {
+    errorHandler(error, req, res);
+    
+  }
+};
+    
+
+
 const setSoftSkills = async (req, res) => {
   const { email } = req.params;
   const { data } = req.body;
@@ -2211,5 +2250,6 @@ export {
   getAcceptRecommendation,
   getSegmentacion,
   setSoftSkills,
-  setSegmentacion
+  setSegmentacion,
+  setOtherRegions
 };

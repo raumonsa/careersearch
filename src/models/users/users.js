@@ -153,6 +153,14 @@ const Users = sequelize.define('usuarios_registrados', {
       key: 'id_region'
     }
   },
+  segunda_region_reco: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  tercera_region_reco: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
   createdAt: {
     type: DataTypes.DATE,
     allowNull: false
@@ -749,11 +757,27 @@ const PuntajesHistoricos = sequelize.define('evo_ptje_corte_universidades', {
   },
   corte_2025: {
     type: DataTypes.FLOAT,
-    allowNull: false
+    allowNull: true
   },
   corte_2026: {
     type: DataTypes.FLOAT,
-    allowNull: false
+    allowNull: true
+  },
+  corte_2027: {
+    type: DataTypes.FLOAT,
+    allowNull: true
+  },
+  corte_2028: {
+    type: DataTypes.FLOAT,
+    allowNull: true
+  },
+  corte_2029: {
+    type: DataTypes.FLOAT,
+    allowNull: true
+  },
+  corte_2030: {
+    type: DataTypes.FLOAT,
+    allowNull: true
   },
   prediccion: {
     type: DataTypes.FLOAT,

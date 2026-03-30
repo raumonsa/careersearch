@@ -32,7 +32,8 @@ import {
   getAcceptRecommendation,
   getSegmentacion,
   setSoftSkills,
-  setSegmentacion
+  setSegmentacion,
+  setOtherRegions
 } from '../controllers/users/users.js'
 
 const router = express.Router()
@@ -76,6 +77,7 @@ router.get(`${baseUrl}/accept-recommendation`, getAcceptRecommendation)
 router.get(`${baseUrl}/segmentacion`, getSegmentacion)
 router.put(`${baseUrl}/soft-skills/:email`, setSoftSkills)
 router.put(`${baseUrl}/segment/:email`, setSegmentacion)
+router.put(`${baseUrl}/other-regions/:email`, setOtherRegions)
 
 const users = router
 export default users
