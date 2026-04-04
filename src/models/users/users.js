@@ -161,6 +161,10 @@ const Users = sequelize.define('usuarios_registrados', {
     type: DataTypes.INTEGER,
     allowNull: true,
   },
+  user_rol: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   createdAt: {
     type: DataTypes.DATE,
     allowNull: false

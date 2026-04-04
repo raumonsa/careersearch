@@ -33,13 +33,18 @@ import {
   getSegmentacion,
   setSoftSkills,
   setSegmentacion,
-  setOtherRegions
+  setOtherRegions,
+  createNews,
+  editNews,
+  deleteNews,
+  getUser
 } from '../controllers/users/users.js'
 
 const router = express.Router()
 
 const baseUrl = '/users'
 router.get(`${baseUrl}`, getUsers)
+router.get(`${baseUrl}/find/:email`, getUser)
 router.get(`${baseUrl}/profile/:email`, getUserProfileData)
 router.get(`${baseUrl}/first/:email`, getUserFirstStage)
 router.post(`${baseUrl}/create`, createUser)
@@ -63,6 +68,10 @@ router.get(`${baseUrl}/careers`, getCareers)
 router.get(`${baseUrl}/acreditacion`, getAcreditacionInfo)
 router.get(`${baseUrl}/simulations/:email`, getSimulations)
 router.get(`${baseUrl}/homecareers/:email`, getHomeCareers)
+router.get(`${baseUrl}/news`, getNews)
+router.post(`${baseUrl}/news`, createNews)
+router.put(`${baseUrl}/news/:id`, editNews)
+router.delete(`${baseUrl}/news/:id`, deleteNews)
 router.get(`${baseUrl}/news`, getNews)
 router.get(`${baseUrl}/history-points/:id_carrera/:id_institucion/:comuna_sede`, getPuntajeHistorico)
 router.post(`${baseUrl}/login`, login)

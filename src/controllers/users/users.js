@@ -39,6 +39,29 @@ import { Metricas } from "../../models/users/feedback.js";
 const ITEMS_PER_PAGE = 5;
 const DEFAULT_PAGE = 1;
 
+const getUser = async (req, res, next) => {
+  const { email } = req.params;
+  try {
+    console.log(`Buscando usuario con email: ${email}`);
+    const user = await findUserByEmail(email);
+
+    if (!user) {
+      return res.status(HttpStatusCode.NOT_FOUND).json({
+        message: "Usuario no encontrado",
+        success: false,
+      });
+    }
+    console.log(`Usuario encontrado: `, user);
+    res.status(HttpStatusCode.OK).json({
+      message: "Fetched User successfully.",
+      data: user,
+    });
+  } catch (error) {
+    errorHandler(error, req, res, next);
+  }
+};
+      
+
 const getUsers = async (req, res, next) => {
   const page = parseInt(req.query.page) || DEFAULT_PAGE;
   const perPage = req.query.per_page
@@ -834,9 +857,9 @@ const calculateScore = async (req, res) => {
         ? { [Op.in]: regionesFiltro }
         : user.id_region_preferencia;
 
-      console.log("Regiones disponibles para filtro:", user.id_region_preferencia, user.segunda_region_reco, user.tercera_region_reco);
+      //console.log("Regiones disponibles para filtro:", user.id_region_preferencia, user.segunda_region_reco, user.tercera_region_reco);
 
-      console.log("Region filter:", regionFilter);
+      //console.log("Region filter:", regionFilter);
 
     for (let i = 0; i < interestCareers.length; i++) {
       const masterCareer = await Maestra_Carreras.findAll({
@@ -894,7 +917,7 @@ const calculateScore = async (req, res) => {
           puntaje: Math.trunc(puntaje),
         });
 
-        console.log(newSimulation);
+        //console.log(newSimulation);
         carreras.push({
           id_carrera: masterCareer[j].id_carrera,
           id_institucion: masterCareer[j].id_institucion,
@@ -1693,15 +1716,15 @@ const getCareersInfo = async (req, res) => {
 const compareSimulations = async (req, res) => {
   const { email } = req.params;
   try {
-    console.log("Comparing simulations for user:", email);
+    //console.log("Comparing simulations for user:", email);
     const user = await findUserByEmail(email);
-    console.log("User found:", user);
+    //console.log("User found:", user);
     if (!user)
       return res
         .status(HttpStatusCode.BAD_REQUEST)
         .json({ success: false, message: "Usuario no encontrado" });
 
-        console.log("Executing query for user ID:", user.id_usuario);
+        //console.log("Executing query for user ID:", user.id_usuario);
 
     const rows = await sequelize.query(
       `
@@ -1831,6 +1854,166 @@ const getNews = async (req, res, next) => {
   }
 };
 
+const normalizeNewsDateTime = (value) => {
+  if (!value || typeof value !== "string") return null;
+
+  const trimmedValue = value.trim();
+  if (!trimmedValue) return null;
+//console.log("Normalizing date:", trimmedValue);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)) {
+    return `${trimmedValue} 00:00:00.000`;
+  }
+
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,3})?$/.test(trimmedValue)) {
+    return trimmedValue.includes(".")
+      ? trimmedValue
+      : `${trimmedValue}.000`;
+  }
+
+  return null;
+};
+
+const createNews = async (req, res, next) => {
+  const { titulo, cuerpo, fecha_publicacion, autor, url_imagen } = req.body;
+  try {
+    if (!titulo || !cuerpo || !fecha_publicacion || !autor || !url_imagen) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: "Todos los campos son obligatorios",
+      });
+    }
+    //console.log("Received fecha_publicacion:", fecha_publicacion);
+    const formattedFechaPublicacion = normalizeNewsDateTime(fecha_publicacion);
+    //console.log("Formatted fecha_publicacion:", formattedFechaPublicacion);
+    if (!formattedFechaPublicacion) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message:
+          "fecha_publicacion debe venir como YYYY-MM-DD o YYYY-MM-DD HH:mm:ss.SSS",
+      });
+    }
+    await sequelize.query(
+      `
+      INSERT INTO cs.noticias (
+        titulo,
+        cuerpo,
+        url_imagen,
+        autor,
+        fecha_publicacion
+      ) VALUES (
+        :titulo,
+        :cuerpo,
+        :url_imagen,
+        :autor,
+        CONVERT(DATETIME, :fecha_publicacion, 121)
+      )
+      `,
+      {
+        replacements: {
+          titulo,
+          cuerpo,
+          url_imagen,
+          autor,
+          fecha_publicacion: formattedFechaPublicacion,
+        },
+        type: sequelize.QueryTypes.INSERT,
+      },
+    );
+
+    const newNews = await News.findOne({
+      order: [["id_noticia", "DESC"]],
+    });
+
+    res.status(HttpStatusCode.CREATED).json({
+      success: true,
+      message: "Noticia creada exitosamente",
+      data: newNews,
+    });
+  } catch (error) {
+    errorHandler(error, req, res, next);
+  } 
+};
+
+const editNews = async (req, res, next) => {
+  const { id } = req.params;
+  const body = req.body?.body || req.body;
+  try {
+    const news = await News.findByPk(id);
+    if (!news) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: "Noticia no encontrada",
+      });
+    }
+    const formattedFechaPublicacion = body.fecha_publicacion
+      ? normalizeNewsDateTime(body.fecha_publicacion)
+      : news.fecha_publicacion;
+
+    if (body.fecha_publicacion && !formattedFechaPublicacion) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message:
+          "fecha_publicacion debe venir como YYYY-MM-DD o YYYY-MM-DD HH:mm:ss.SSS",
+      });
+    }
+
+    await sequelize.query(
+      `
+      UPDATE cs.noticias
+      SET
+        titulo = :titulo,
+        autor = :autor,
+        fecha_publicacion = CONVERT(DATETIME, :fecha_publicacion, 121),
+        url_imagen = :url_imagen,
+        cuerpo = :cuerpo
+      WHERE id_noticia = :id
+      `,
+      {
+        replacements: {
+          id,
+          titulo: body.titulo || news.titulo,
+          autor: body.autor || news.autor,
+          fecha_publicacion: formattedFechaPublicacion,
+          url_imagen: body.url_imagen || news.url_imagen,
+          cuerpo: body.cuerpo || news.cuerpo,
+        },
+        type: sequelize.QueryTypes.UPDATE,
+      },
+    );
+
+    const updatedNews = await News.findByPk(id);
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: "Noticia actualizada exitosamente",
+      data: updatedNews,
+    });
+  } catch (error) {
+    errorHandler(error, req, res, next);
+  }
+};
+
+const deleteNews = async (req, res, next) => {
+  const { id } = req.params;
+  try {
+    const news = await News.findByPk(id);
+    if (!news) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: "Noticia no encontrada",
+      });
+    }
+    await news.destroy();
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: "Noticia eliminada exitosamente",
+    });
+  }
+    catch (error) {
+      errorHandler(error, req, res, next);
+    }
+};
+
 const sendRecoveryPasswordEmail = async (req, res) => {
   const { email } = req.body;
   try {
@@ -1892,7 +2075,7 @@ const getRecommendation = async (req, res, next) => {
     }
 
     const user_id = user.id_usuario
-    console.log('ID USUARIO:', user_id)
+    //console.log('ID USUARIO:', user_id)
 
     await sequelize
       .query(
@@ -1904,101 +2087,101 @@ const getRecommendation = async (req, res, next) => {
 
     const rows = await sequelize.query(`
     WITH user_data AS (
-      SELECT
-          rec.carrera_id,
-          rec.carrera_recomendada,
-          rec.[rank] AS ranking,
-          us.id_region AS region_usuario
-      FROM cs.usuarios_recomendacion rec
-      LEFT JOIN cs.usuarios_registrados us
-          ON rec.id_usuario = us.id_usuario
-      WHERE rec.id_usuario = :user_id
-  ),
+    SELECT
+        rec.carrera_id,
+        rec.carrera_recomendada,
+        rec.[rank] AS ranking,
+        us.id_region AS region_usuario
+    FROM cs.usuarios_recomendacion rec
+    LEFT JOIN cs.usuarios_registrados us
+        ON rec.id_usuario = us.id_usuario
+    WHERE rec.id_usuario = :user_id
+),
 
-  base AS (
-      SELECT
-          a.carrera_id,
-          a.carrera_recomendada,
-          a.ranking,
-          a.region_usuario,
-          b.id_institucion,
-          b.nombre_institucion,
-          b.valor_arancel,
-          b.ultimo_matriculado,
-          b.region_sede_id,
-          b.region_sede,
-          ABS(b.region_sede_id - a.region_usuario) AS distancia_region
-      FROM user_data a
-      INNER JOIN cs.info_carreras b
-          ON a.carrera_id = b.id_carrera
-  ),
+base AS (
+    SELECT
+        a.carrera_id,
+        a.carrera_recomendada,
+        a.ranking,
+        a.region_usuario,
+        b.id_institucion,
+        b.nombre_institucion,
+        b.valor_arancel,
+        b.ultimo_matriculado,
+        b.region_sede_id,
+        b.region_sede,
+        ABS(b.region_sede_id - a.region_usuario) AS distancia_region
+    FROM user_data a
+    INNER JOIN cs.info_carreras b
+        ON a.carrera_id = b.id_carrera
+    where b.id_tipo_institucion = 1    
+),
 
-  min_distancia AS (
-      SELECT
-          carrera_id,
-          MIN(distancia_region) AS min_dist
-      FROM base
-      GROUP BY carrera_id
-  ),
+min_distancia AS (
+    SELECT
+        carrera_id,
+        MIN(distancia_region) AS min_dist
+    FROM base
+    GROUP BY carrera_id
+),
 
-  base_filtrada AS (
-      SELECT b.*
-      FROM base b
-      INNER JOIN min_distancia m
-          ON b.carrera_id = m.carrera_id
-        AND b.distancia_region = m.min_dist
-  ),
+base_filtrada AS (
+    SELECT b.*
+    FROM base b
+    INNER JOIN min_distancia m
+        ON b.carrera_id = m.carrera_id
+       AND b.distancia_region = m.min_dist
+),
 
-  agg AS (
-      SELECT
-          carrera_id,
-          carrera_recomendada,
-          ranking,
-          region_usuario,
-          region_sede_id                              AS region_resultado,
-          region_sede                                 AS region_resultado_name,
-          distancia_region,
-          COUNT(DISTINCT id_institucion)              AS instituciones_imparten,
-          ROUND(AVG(valor_arancel), 0)                AS valor_promedio_arancel,
-          MIN(NULLIF(ultimo_matriculado, 0))          AS corte_mas_bajo
-      FROM base_filtrada
-      GROUP BY carrera_id, carrera_recomendada, ranking,
-              region_usuario, region_sede_id, region_sede, distancia_region
-  ),
+agg AS (
+    SELECT
+        carrera_id,
+        carrera_recomendada,
+        ranking,
+        region_usuario,
+        region_sede_id                              AS region_resultado,
+        region_sede                                 AS region_resultado_name,
+        distancia_region,
+        COUNT(DISTINCT id_institucion)              AS instituciones_imparten,
+        ROUND(AVG(valor_arancel), 0)                AS valor_promedio_arancel,
+        MIN(NULLIF(ultimo_matriculado, 0))          AS corte_mas_bajo
+    FROM base_filtrada
+    GROUP BY carrera_id, carrera_recomendada, ranking,
+             region_usuario, region_sede_id, region_sede, distancia_region
+),
 
 
-  agg_priorizada AS (
-      SELECT *,
-          ROW_NUMBER() OVER (
-              PARTITION BY carrera_id           
-            ORDER BY corte_mas_bajo ASC            ) AS rn
-      FROM agg
-  )
+agg_priorizada AS (
+    SELECT *,
+        ROW_NUMBER() OVER (
+            PARTITION BY carrera_id           
+           ORDER BY corte_mas_bajo ASC            ) AS rn
+    FROM agg
+)
 
-  SELECT TOP 3                                
-      a.carrera_id,
-      a.carrera_recomendada,
-      a.ranking,
-      a.region_resultado,
-      a.region_resultado_name,
-      a.distancia_region,
-      CASE WHEN a.distancia_region = 0 THEN 'Tu región'
-          ELSE 'Región más cercana disponible'
-      END AS disponibilidad_region,
-      a.valor_promedio_arancel,
-      a.corte_mas_bajo,
-      x.nombre_institucion AS institucion_menor_corte
-  FROM agg_priorizada a
-  CROSS APPLY (
-      SELECT TOP 1 nombre_institucion
-      FROM base_filtrada b
-      WHERE b.carrera_id = a.carrera_id
-        AND b.region_sede_id = a.region_resultado
-        AND b.ultimo_matriculado > 0
-      ORDER BY b.ultimo_matriculado ASC
-  ) x
-  WHERE a.rn = 1                              
-  ORDER BY a.ranking ASC;
+SELECT TOP 3                                
+    a.carrera_id,
+    a.carrera_recomendada,
+    a.ranking,
+    a.region_resultado,
+    a.region_resultado_name,
+    a.distancia_region,
+    CASE WHEN a.distancia_region = 0 THEN 'Tu región'
+         ELSE 'Región más cercana donde encuentras esta carrera'
+    END AS disponibilidad_region,
+    a.valor_promedio_arancel,
+    a.corte_mas_bajo,
+    x.nombre_institucion AS institucion_menor_corte
+FROM agg_priorizada a
+CROSS APPLY (
+    SELECT TOP 1 nombre_institucion
+    FROM base_filtrada b
+    WHERE b.carrera_id = a.carrera_id
+      AND b.region_sede_id = a.region_resultado
+    ORDER BY b.ultimo_matriculado ASC
+) x
+WHERE a.rn = 1                              
+ORDER BY a.ranking ASC;
 
     `, {
       replacements: { user_id: user_id, version: 'v1' },
@@ -2061,7 +2244,7 @@ const getAcceptRecommendation = async (req, res) => {
       data: []
     })
   } catch (error) {
-    console.log('Error en getAcceptRecommendation:', error)
+    //console.log('Error en getAcceptRecommendation:', error)
     errorHandler(error, req, res)
   }
 }
@@ -2094,12 +2277,7 @@ const setOtherRegions = async (req, res) => {
         message: "Usuario no encontrado",
       });
     }
-    if(!segunda_region && !tercera_region){
-      return res.status(HttpStatusCode.BAD_REQUEST).json({
-        success: true,
-        message: "Usuario no tiene otra region de preferencia",
-      });
-    }
+    
     await Users.update({
       segunda_region_reco: segunda_region,
       tercera_region_reco: tercera_region
@@ -2123,8 +2301,8 @@ const setOtherRegions = async (req, res) => {
 const setSoftSkills = async (req, res) => {
   const { email } = req.params;
   const { data } = req.body;
-  console.log(email);
-  console.log("Data recibida en setSoftSkills:", data);
+  //console.log(email);
+  //console.log("Data recibida en setSoftSkills:", data);
   try {
     const user = await findUserByEmail(email);
     if (!user) {
@@ -2138,7 +2316,7 @@ const setSoftSkills = async (req, res) => {
       where: { id_usuario: user.id_usuario },
     });
     if (existingSoftSkills) {
-      console.log("Soft skills existentes encontradas, actualizando:");
+      //console.log("Soft skills existentes encontradas, actualizando:");
       await existingSoftSkills.update({
         edad: data.edad,
         nivel_academico: data.nivel_academico,
@@ -2152,7 +2330,7 @@ const setSoftSkills = async (req, res) => {
         data: existingSoftSkills,
       });
     }
-    console.log("No se encontraron soft skills existentes, creando nuevas");
+    //console.log("No se encontraron soft skills existentes, creando nuevas");
     const newSoftSkills = await UsuariosNoSaben.create({
       id_usuario: user.id_usuario,
       edad: data.edad,
@@ -2175,8 +2353,8 @@ const setSoftSkills = async (req, res) => {
 const setSegmentacion = async (req, res) => {
   const { email } = req.params;
   const { data } = req.body;
-  console.log(email);
-  console.log("Data recibida en setSegmentacion:", data);
+  //console.log(email);
+  //console.log("Data recibida en setSegmentacion:", data);
   try {
     const user = await findUserByEmail(email);
     if (!user) {
@@ -2213,6 +2391,7 @@ const setSegmentacion = async (req, res) => {
   }
 };
 export {
+  getUser,
   getUsers,
   getPasswords,
   createUser,
@@ -2251,5 +2430,8 @@ export {
   getSegmentacion,
   setSoftSkills,
   setSegmentacion,
-  setOtherRegions
+  setOtherRegions,
+  createNews,
+  editNews,
+  deleteNews
 };
