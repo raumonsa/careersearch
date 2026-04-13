@@ -9,6 +9,7 @@ import {
   getUserProfileData,
   getCareers,
   getSimulations,
+  getLastSimulations,
   setInterests,
   getHomeCareers,
   getInterestAreas,
@@ -35,6 +36,7 @@ import {
   setSegmentacion,
   setOtherRegions,
   createNews,
+  getEvents,
   editNews,
   deleteNews,
   getUser
@@ -69,6 +71,8 @@ router.get(`${baseUrl}/acreditacion`, getAcreditacionInfo)
 router.get(`${baseUrl}/simulations/:email`, getSimulations)
 router.get(`${baseUrl}/homecareers/:email`, getHomeCareers)
 router.get(`${baseUrl}/news`, getNews)
+router.get(`${baseUrl}/simulations/last/:email`, getLastSimulations)
+router.get(`${baseUrl}/events`, getEvents)
 router.post(`${baseUrl}/news`, createNews)
 router.put(`${baseUrl}/news/:id`, editNews)
 router.delete(`${baseUrl}/news/:id`, deleteNews)

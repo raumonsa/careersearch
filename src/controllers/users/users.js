@@ -1343,6 +1343,93 @@ const getSimulations = async (req, res) => {
   }
 };
 
+const getLastSimulations = async (req, res) => {
+  const { email } = req.params;
+
+  try {
+    const user = await findUserByEmail(email);
+    if (!user) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: "Usuario no encontrado",
+      });
+    }
+
+    const simulations = await sequelize.query(
+      `
+      WITH simulaciones AS (
+          SELECT DISTINCT
+              b.nombre_institucion,
+              b.comuna_sede,
+              nombre_carrera,
+              a.id_carrera,
+              puntaje AS mi_ptje,
+              b.ultimo_matriculado AS corte,
+              CASE WHEN a.puntaje > b.ultimo_matriculado THEN 'VERDE' ELSE 'AMARILLO' END AS semaforo,
+              ROUND((b.ultimo_matriculado - a.puntaje), 0) AS puntos_diferencia,
+              a.fecha_simulacion
+          FROM cs.carreras_simulacion a
+          LEFT JOIN cs.info_carreras b 
+              ON a.id_institucion = b.id_institucion 
+              AND a.id_carrera = b.id_carrera 
+              AND a.region_sede_id = b.region_sede_id
+          WHERE id_usuario = 316
+      ),
+      -- Por cada carrera, me quedo con la sede donde supero el puntaj de corte y con fecha más reciente, si no hay VERDE me traigo el más reciente
+      por_carrera AS (
+          SELECT *,
+              ROW_NUMBER() OVER (
+                  PARTITION BY id_carrera
+                  ORDER BY 
+                      CASE WHEN semaforo = 'VERDE' THEN 0 ELSE 1 END ASC,
+                      fecha_simulacion DESC
+              ) AS rn
+          FROM simulaciones
+      ),
+      -- De las carreras únicas, me dejó las 3 simuladas más recientes
+      top_carreras AS (
+          SELECT TOP 3 *
+          FROM por_carrera
+          WHERE rn = 1
+          ORDER BY fecha_simulacion DESC
+      )
+      SELECT
+          nombre_institucion,
+          comuna_sede,
+          nombre_carrera,
+          id_carrera,
+          mi_ptje,
+          corte,
+          semaforo,
+          puntos_diferencia,
+          fecha_simulacion
+      FROM top_carreras
+      ORDER BY fecha_simulacion DESC
+      `,
+      {
+        replacements: { id_usuario: user.id_usuario },
+        type: sequelize.QueryTypes.SELECT,
+      },
+    );
+
+    if (!simulations || simulations.length === 0) {
+      return res.status(HttpStatusCode.OK).json({
+        success: true,
+        message: "El usuario no tiene simulaciones registradas",
+        results: [],
+      });
+    }
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: "Ultimas simulaciones obtenidas exitosamente",
+      results: simulations,
+    });
+  } catch (error) {
+    errorHandler(error, req, res);
+  }
+};
+
 const getInterests = async (req, res) => {
   try {
     const interesesPersonales = await InteresPersonal.findAll();
@@ -1934,6 +2021,35 @@ const createNews = async (req, res, next) => {
   } 
 };
 
+const getEvents = async (req, res, next) => {
+  try {
+    const events = await sequelize.query(
+      `
+      SELECT TOP 3
+        id,
+        fecha,
+        nombre,
+        fecha_carga
+      FROM cs.eventos_paes
+      WHERE fecha > GETDATE()
+      ORDER BY fecha ASC
+      `,
+      {
+        type: sequelize.QueryTypes.SELECT,
+      },
+    );
+
+    res.status(HttpStatusCode.OK).json({
+      message: "Fetched Events successfully.",
+      results: events,
+    });
+  } catch (error) {
+    errorHandler(error, req, res, next);
+  }
+};
+
+
+
 const editNews = async (req, res, next) => {
   const { id } = req.params;
   const body = req.body?.body || req.body;
@@ -2407,6 +2523,7 @@ export {
   getCareers,
   getUserCareers,
   getSimulations,
+  getLastSimulations,
   setInterests,
   getHomeCareers,
   getInterestAreas,
@@ -2432,6 +2549,7 @@ export {
   setSegmentacion,
   setOtherRegions,
   createNews,
+  getEvents,
   editNews,
   deleteNews
 };
