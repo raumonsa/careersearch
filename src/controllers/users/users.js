@@ -38,6 +38,7 @@ import { Metricas } from "../../models/users/feedback.js";
 
 const ITEMS_PER_PAGE = 5;
 const DEFAULT_PAGE = 1;
+const CURRENT_TIMESTAMP = Sequelize.literal("GETDATE()");
 
 const getUser = async (req, res, next) => {
   const { email } = req.params;
@@ -511,6 +512,8 @@ const whatToStudy = async (req, res) => {
       await WhatToStudy.create({
         id_usuario: user.id_usuario,
         sabes_estudiar: sabes_estudiar,
+        createdAt: CURRENT_TIMESTAMP,
+        updatedAt: CURRENT_TIMESTAMP,
       });
       return res.status(HttpStatusCode.OK).json({
         success: true,
@@ -519,6 +522,7 @@ const whatToStudy = async (req, res) => {
     }
     await whatToStudy.update({
       sabes_estudiar: sabes_estudiar,
+      updatedAt: CURRENT_TIMESTAMP,
     });
     res.status(HttpStatusCode.OK).json({
       success: true,
@@ -631,10 +635,23 @@ const academicPreferences = async (req, res) => {
     });
 
     if (Number(second_choice) === 0) {
-      await Segunda_Alternativa.upsert({
-        id_usuario: user.id_usuario,
-        segunda_alternativa: 0,
+      const secondChoiceRecord = await Segunda_Alternativa.findOne({
+        where: { id_usuario: user.id_usuario },
       });
+
+      if (secondChoiceRecord) {
+        await secondChoiceRecord.update({
+          segunda_alternativa: 0,
+          updatedAt: CURRENT_TIMESTAMP,
+        });
+      } else {
+        await Segunda_Alternativa.create({
+          id_usuario: user.id_usuario,
+          segunda_alternativa: 0,
+          createdAt: CURRENT_TIMESTAMP,
+          updatedAt: CURRENT_TIMESTAMP,
+        });
+      }
 
       // Si había una segunda opción antes, la borramos
       if (areas_interes_existentes[1]) {
@@ -678,10 +695,23 @@ const academicPreferences = async (req, res) => {
       });
     }
 
-    await Segunda_Alternativa.upsert({
-      id_usuario: user.id_usuario,
-      segunda_alternativa: 1,
+    const secondChoiceRecord = await Segunda_Alternativa.findOne({
+      where: { id_usuario: user.id_usuario },
     });
+
+    if (secondChoiceRecord) {
+      await secondChoiceRecord.update({
+        segunda_alternativa: 1,
+        updatedAt: CURRENT_TIMESTAMP,
+      });
+    } else {
+      await Segunda_Alternativa.create({
+        id_usuario: user.id_usuario,
+        segunda_alternativa: 1,
+        createdAt: CURRENT_TIMESTAMP,
+        updatedAt: CURRENT_TIMESTAMP,
+      });
+    }
 
     res.status(HttpStatusCode.OK).json({
       success: true,
@@ -770,6 +800,8 @@ const userScores = async (req, res) => {
       historia: vHis ?? 0,
       ranking: vRank,
       nem: vNem,
+      createdAt: CURRENT_TIMESTAMP,
+      updatedAt: CURRENT_TIMESTAMP,
     });
 
     // No devolver id ni id_usuario
@@ -1114,6 +1146,7 @@ const changeScores = async (req, res) => {
       matematica2: vMat2 ?? 0,
       ciencias: vCie ?? 0,
       historia: vHis ?? 0,
+      updatedAt: CURRENT_TIMESTAMP,
     };
     if (vMat2 !== null) updateData.matematica2 = vMat2;
     if (vCie !== null) updateData.ciencias = vCie;
@@ -1355,6 +1388,8 @@ const getLastSimulations = async (req, res) => {
       });
     }
 
+    const user_id = user.id_usuario
+
     const simulations = await sequelize.query(
       `
       WITH simulaciones AS (
@@ -1373,7 +1408,7 @@ const getLastSimulations = async (req, res) => {
               ON a.id_institucion = b.id_institucion 
               AND a.id_carrera = b.id_carrera 
               AND a.region_sede_id = b.region_sede_id
-          WHERE id_usuario = 316
+          WHERE id_usuario = :user_id
       ),
       -- Por cada carrera, me quedo con la sede donde supero el puntaj de corte y con fecha más reciente, si no hay VERDE me traigo el más reciente
       por_carrera AS (
@@ -1407,7 +1442,7 @@ const getLastSimulations = async (req, res) => {
       ORDER BY fecha_simulacion DESC
       `,
       {
-        replacements: { id_usuario: user.id_usuario },
+        replacements: { user_id },
         type: sequelize.QueryTypes.SELECT,
       },
     );
@@ -1521,7 +1556,7 @@ const setInterests = async (req, res) => {
         ia_2: ia_2,
         ia_3: ia_3,
         ia_4: ia_4,
-        updated_at: new Date(),
+        updatedAt: CURRENT_TIMESTAMP,
       });
       return res
         .status(HttpStatusCode.OK)
@@ -1543,8 +1578,8 @@ const setInterests = async (req, res) => {
       ia_2: ia_2,
       ia_3: ia_3,
       ia_4: ia_4,
-      created_at: new Date(),
-      updated_at: new Date(),
+      createdAt: CURRENT_TIMESTAMP,
+      updatedAt: CURRENT_TIMESTAMP,
     });
     res
       .status(HttpStatusCode.OK)
@@ -2454,7 +2489,7 @@ const setSoftSkills = async (req, res) => {
       hab_blandas_1: data.hab_blandas_1,
       hab_blandas_2: data.hab_blandas_2,
       hab_blandas_3: data.hab_blandas_3,
-      created_at: new Date(),
+      createdAt: CURRENT_TIMESTAMP,
     });
     res.status(HttpStatusCode.OK).json({
       success: true,
@@ -2480,15 +2515,32 @@ const setSegmentacion = async (req, res) => {
       });
     }
 
-    const existingSegmentacion = await UsuariosNoSaben.update({
-      forma_aprendizaje: data.forma_aprendizaje,
-      tipo_educacion: data.tipo_educacion,
-      uso_herramientas: data.uso_herramientas,
-      otra_region: data.otra_region,
-      sector_interes: data.sector_interes,
-    }, {
+    const existingSegmentacion = await UsuariosNoSaben.findOne({
       where: { id_usuario: user.id_usuario },
     });
+
+    let segmentacionRecord;
+
+    if (existingSegmentacion) {
+      await existingSegmentacion.update({
+        forma_aprendizaje: data.forma_aprendizaje,
+        tipo_educacion: data.tipo_educacion,
+        uso_herramientas: data.uso_herramientas,
+        otra_region: data.otra_region,
+        sector_interes: data.sector_interes,
+      });
+      segmentacionRecord = existingSegmentacion;
+    } else {
+      segmentacionRecord = await UsuariosNoSaben.create({
+        id_usuario: user.id_usuario,
+        forma_aprendizaje: data.forma_aprendizaje,
+        tipo_educacion: data.tipo_educacion,
+        uso_herramientas: data.uso_herramientas,
+        otra_region: data.otra_region,
+        sector_interes: data.sector_interes,
+        createdAt: CURRENT_TIMESTAMP,
+      });
+    }
 
     await Users.update({
       id_tipo_institucion: 1,
@@ -2500,7 +2552,7 @@ const setSegmentacion = async (req, res) => {
     res.status(HttpStatusCode.OK).json({
       success: true,
       message: "Información guardada exitosamente",
-      data: existingSegmentacion,
+      data: segmentacionRecord,
     });
   } catch (error) {
     errorHandler(error, req, res);

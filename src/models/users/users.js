@@ -220,6 +220,14 @@ const PuntajesUsuario = sequelize.define('usuarios_puntaje', {
   historia: {
     type: DataTypes.INTEGER,
     allowNull: false
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  updatedAt: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   schema: 'cs',
@@ -577,6 +585,14 @@ const InteresesUsuario = sequelize.define('usuarios_intereses', {
   ia_4: {
     type: DataTypes.INTEGER,
     allowNull: true
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  updatedAt: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   schema: 'cs',
@@ -611,6 +627,14 @@ const WhatToStudy = sequelize.define('sabes_que_estudiar', {
   sabes_estudiar: {
     type: DataTypes.BOOLEAN,
     allowNull: true
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  updatedAt: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   schema: 'cs',
@@ -631,6 +655,14 @@ const Segunda_Alternativa = sequelize.define('segunda_alternativa_acad', {
   },
   segunda_alternativa: {
     type: DataTypes.BOOLEAN,
+    allowNull: true
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  updatedAt: {
+    type: DataTypes.DATE,
     allowNull: true
   }
 }, {
