@@ -1812,6 +1812,8 @@ const getCareersInfo = async (req, res) => {
         a.nombre_carrera,
         a.nombre_institucion,
         a.id_tipo_institucion,
+        a.id_area_carrera,
+        c.nombre_area as nombre_area_carrera,
         a.region_sede,
         a.comuna_sede,
         b.ultimo_matriculado
@@ -1819,6 +1821,8 @@ const getCareersInfo = async (req, res) => {
         left join cs.info_carreras b
         on (a.id_carrera = b.id_carrera and a.id_institucion = b.id_institucion
         and a.id_tipo_institucion = b.id_tipo_institucion and a.comuna_sede = b.comuna_sede)
+        left join cs.areas_carreras c
+        on a.id_area_carrera = c.id_area_carrera
         order by id_tipo_institucion;
     `,
       {
