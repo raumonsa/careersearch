@@ -266,6 +266,14 @@ const Area_Interes = sequelize.define('usuario_carrera_interes', {
       model: Area_Carrera,
       key: 'id_area_carrera'
     }
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    allowNull: false
+  },
+  updatedAt: {
+    type: DataTypes.DATE,
+    allowNull: true
   }
 }, {
   schema: 'cs',

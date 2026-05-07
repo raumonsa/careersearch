@@ -618,12 +618,15 @@ const academicPreferences = async (req, res) => {
       await areas_interes_existentes[0].update({
         id_carrera: carrera1.id_carrera,
         id_area_carrera: carrera1.id_area_carrera,
+        updatedAt: CURRENT_TIMESTAMP,
       });
     } else {
       await Area_Interes.create({
         id_usuario: user.id_usuario,
         id_carrera: carrera1.id_carrera,
         id_area_carrera: carrera1.id_area_carrera,
+        createdAt: CURRENT_TIMESTAMP,
+        updatedAt: CURRENT_TIMESTAMP,
       });
     }
 
@@ -686,12 +689,15 @@ const academicPreferences = async (req, res) => {
       await areas_interes_existentes[1].update({
         id_carrera: carrera2.id_carrera,
         id_area_carrera: carrera2.id_area_carrera,
+        updatedAt: CURRENT_TIMESTAMP,
       });
     } else {
       await Area_Interes.create({
         id_usuario: user.id_usuario,
         id_carrera: carrera2.id_carrera,
         id_area_carrera: carrera2.id_area_carrera,
+        createdAt: CURRENT_TIMESTAMP,
+        updatedAt: CURRENT_TIMESTAMP,
       });
     }
 
