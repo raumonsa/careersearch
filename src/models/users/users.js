@@ -165,6 +165,34 @@ const Users = sequelize.define('usuarios_registrados', {
     type: DataTypes.INTEGER,
     allowNull: true
   },
+  plan_rol: {
+    type: DataTypes.STRING(20),
+    allowNull: true,
+    defaultValue: 'free'
+  },
+  reco_usadas: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    defaultValue: 0
+  },
+  reco_creditos_extra: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    defaultValue: 0
+  },
+  reco_limite: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    defaultValue: 3
+  },
+  plan_renovacion: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  mp_subscription_id: {
+    type: DataTypes.STRING(100),
+    allowNull: true
+  },
   createdAt: {
     type: DataTypes.DATE,
     allowNull: false
@@ -803,29 +831,9 @@ const PuntajesHistoricos = sequelize.define('evo_ptje_corte_universidades', {
     type: DataTypes.FLOAT,
     allowNull: true
   },
-  corte_2026: {
-    type: DataTypes.FLOAT,
-    allowNull: true
-  },
-  corte_2027: {
-    type: DataTypes.FLOAT,
-    allowNull: true
-  },
-  corte_2028: {
-    type: DataTypes.FLOAT,
-    allowNull: true
-  },
-  corte_2029: {
-    type: DataTypes.FLOAT,
-    allowNull: true
-  },
-  corte_2030: {
-    type: DataTypes.FLOAT,
-    allowNull: true
-  },
   prediccion: {
     type: DataTypes.FLOAT,
-    allowNull: false
+    allowNull: true
   }
 }, {
   schema: 'cs',

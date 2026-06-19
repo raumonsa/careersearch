@@ -2515,6 +2515,34 @@ const setSoftSkills = async (req, res) => {
   }
 };
 
+const getUserPlan = async (req, res) => {
+  const { email } = req.params
+  try {
+    const user = await findUserByEmail(email)
+    if (!user) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no encontrado' })
+    }
+    const reco_usadas = user.reco_usadas ?? 0
+    const reco_limite = user.reco_limite ?? 3
+    const reco_creditos_extra = user.reco_creditos_extra ?? 0
+    const disponibles = reco_limite + reco_creditos_extra - reco_usadas
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      data: {
+        plan_rol: user.plan_rol ?? 'free',
+        reco_usadas,
+        reco_limite,
+        reco_creditos_extra,
+        disponibles: Math.max(disponibles, 0),
+        plan_renovacion: user.plan_renovacion ?? null
+      }
+    })
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
 const generateRecommendationNarrative = async (req, res) => {
   const email = req.query.email
   try {
@@ -2534,6 +2562,19 @@ const generateRecommendationNarrative = async (req, res) => {
     }
 
     const user_id = user.id_usuario
+
+    // Validar cuota de recomendaciones
+    const cuotaDisponible = (user.reco_limite ?? 3) + (user.reco_creditos_extra ?? 0) - (user.reco_usadas ?? 0)
+    if (cuotaDisponible <= 0) {
+      return res.status(402).json({
+        success: false,
+        upgrade_required: true,
+        plan_rol: user.plan_rol ?? 'free',
+        reco_usadas: user.reco_usadas ?? 0,
+        reco_limite: user.reco_limite ?? 3,
+        message: 'Has agotado tus recomendaciones disponibles. Adquiere más para continuar.'
+      })
+    }
 
     // Run recommendation SP
     await sequelize.query(
@@ -2619,6 +2660,12 @@ const generateRecommendationNarrative = async (req, res) => {
       ])
       intereses = { personales, academicos }
     }
+
+    // Incrementar contador de recomendaciones usadas
+    await Users.update(
+      { reco_usadas: (user.reco_usadas ?? 0) + 1 },
+      { where: { id_usuario: user_id } }
+    )
 
     // Call LLM
     let narrativeMap = {}
@@ -2747,6 +2794,7 @@ export {
   getRecommendation,
   getAcceptRecommendation,
   generateRecommendationNarrative,
+  getUserPlan,
   getSegmentacion,
   setSoftSkills,
   setSegmentacion,
