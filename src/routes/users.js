@@ -31,6 +31,7 @@ import {
   getAdmisionEspecial,
   getRecommendation,
   getAcceptRecommendation,
+  generateRecommendationNarrative,
   getSegmentacion,
   setSoftSkills,
   setSegmentacion,
@@ -87,6 +88,7 @@ router.get(`${baseUrl}/career-search`, getCareersInfo)
 router.get(`${baseUrl}/admision-especial`, getAdmisionEspecial)
 router.get(`${baseUrl}/generate-recommendation`, getRecommendation)
 router.get(`${baseUrl}/accept-recommendation`, getAcceptRecommendation)
+router.get(`${baseUrl}/recommendation-narrative`, generateRecommendationNarrative)
 router.get(`${baseUrl}/segmentacion`, getSegmentacion)
 router.put(`${baseUrl}/soft-skills/:email`, setSoftSkills)
 router.put(`${baseUrl}/segment/:email`, setSegmentacion)

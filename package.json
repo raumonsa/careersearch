@@ -34,6 +34,7 @@
   "license": "ISC",
   "homepage": "https://bitbucket.org/",
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.105.0",
     "@azure/identity": "^2.1.0",
     "@azure/keyvault-keys": "^4.4.0",
     "@azure/synapse-artifacts": "^1.0.0-beta.10",

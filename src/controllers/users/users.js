@@ -22,6 +22,7 @@ import {
   Segmentacion,
   UsuariosNoSaben,
 } from "../../models/users/users.js";
+import { generateCareerNarratives } from "../../services/llm.js";
 import { Features, Permission } from "../../models/users/feature.js";
 import { Concepts, RoleConceptPermisions } from "../../models/users/concept.js";
 import HttpStatusCode from "../../util/http-status-code.js";
@@ -1008,7 +1009,7 @@ export const getPuntajeHistorico = async (req, res) => {
     });
 
     if (!puntajeHistorico) {
-      return res.status(HttpStatusCode.BAD_REQUEST).json({
+      return res.status(HttpStatusCode.NOT_FOUND).json({
         success: false,
         message: "Puntaje historico no encontrado",
       });
@@ -1020,7 +1021,10 @@ export const getPuntajeHistorico = async (req, res) => {
       data: puntajeHistorico,
     });
   } catch (error) {
-    errorHandler(error, req, res);
+    res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).json({
+      success: false,
+      message: error?.message || "Error al obtener puntajes históricos",
+    });
   }
 };
 
@@ -2511,6 +2515,142 @@ const setSoftSkills = async (req, res) => {
   }
 };
 
+const generateRecommendationNarrative = async (req, res) => {
+  const email = req.query.email
+  try {
+    if (!email) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: 'El correo es obligatorio'
+      })
+    }
+
+    const user = await findUserByEmail(email)
+    if (!user) {
+      return res.status(HttpStatusCode.BAD_REQUEST).json({
+        success: false,
+        message: 'Usuario no encontrado'
+      })
+    }
+
+    const user_id = user.id_usuario
+
+    // Run recommendation SP
+    await sequelize.query(
+      'EXECUTE cs.sp_recomendar_top3_sector @uid= :id_usuario, @version_modelo=:version;',
+      { replacements: { id_usuario: user_id, version: 'v1' }, type: sequelize.QueryTypes.SELECT }
+    )
+
+    // Fetch top-3 recommendations
+    const rows = await sequelize.query(`
+      WITH user_data AS (
+        SELECT rec.carrera_id, rec.carrera_recomendada, rec.[rank] AS ranking, us.id_region AS region_usuario
+        FROM cs.usuarios_recomendacion rec
+        LEFT JOIN cs.usuarios_registrados us ON rec.id_usuario = us.id_usuario
+        WHERE rec.id_usuario = :user_id
+      ),
+      base AS (
+        SELECT a.carrera_id, a.carrera_recomendada, a.ranking, a.region_usuario,
+          b.id_institucion, b.nombre_institucion, b.valor_arancel, b.ultimo_matriculado,
+          b.region_sede_id, b.region_sede,
+          ABS(b.region_sede_id - a.region_usuario) AS distancia_region
+        FROM user_data a
+        INNER JOIN cs.info_carreras b ON a.carrera_id = b.id_carrera
+        WHERE b.id_tipo_institucion = 1
+      ),
+      min_distancia AS (
+        SELECT carrera_id, MIN(distancia_region) AS min_dist FROM base GROUP BY carrera_id
+      ),
+      base_filtrada AS (
+        SELECT b.* FROM base b
+        INNER JOIN min_distancia m ON b.carrera_id = m.carrera_id AND b.distancia_region = m.min_dist
+      ),
+      agg AS (
+        SELECT carrera_id, carrera_recomendada, ranking, region_usuario,
+          region_sede_id AS region_resultado, region_sede AS region_resultado_name, distancia_region,
+          COUNT(DISTINCT id_institucion) AS instituciones_imparten,
+          ROUND(AVG(valor_arancel), 0) AS valor_promedio_arancel,
+          MIN(NULLIF(ultimo_matriculado, 0)) AS corte_mas_bajo
+        FROM base_filtrada
+        GROUP BY carrera_id, carrera_recomendada, ranking, region_usuario, region_sede_id, region_sede, distancia_region
+      ),
+      agg_priorizada AS (
+        SELECT *, ROW_NUMBER() OVER (PARTITION BY carrera_id ORDER BY corte_mas_bajo ASC) AS rn FROM agg
+      )
+      SELECT TOP 3
+        a.carrera_id, a.carrera_recomendada, a.ranking, a.region_resultado, a.region_resultado_name,
+        a.distancia_region,
+        CASE WHEN a.distancia_region = 0 THEN 'Tu región' ELSE 'Región más cercana donde encuentras esta carrera' END AS disponibilidad_region,
+        a.valor_promedio_arancel, a.corte_mas_bajo,
+        x.nombre_institucion AS institucion_menor_corte
+      FROM agg_priorizada a
+      CROSS APPLY (
+        SELECT TOP 1 nombre_institucion FROM base_filtrada b
+        WHERE b.carrera_id = a.carrera_id AND b.region_sede_id = a.region_resultado
+        ORDER BY b.ultimo_matriculado ASC
+      ) x
+      WHERE a.rn = 1
+      ORDER BY a.ranking ASC;
+    `, { replacements: { user_id }, type: sequelize.QueryTypes.SELECT })
+
+    if (!rows || rows.length === 0) {
+      return res.status(HttpStatusCode.OK).json({
+        success: true,
+        message: 'El usuario no tiene recomendaciones registradas',
+        data: []
+      })
+    }
+
+    // Fetch user scores
+    const userScores = await PuntajesUsuario.findOne({
+      where: { id_usuario: user_id },
+      attributes: ['matematica1', 'matematica2', 'lenguaje', 'ciencias', 'historia', 'ranking', 'nem']
+    })
+
+    // Fetch user interests
+    let intereses = null
+    const interesesUsuario = await InteresesUsuario.findOne({ where: { id_usuario: user_id } })
+    if (interesesUsuario) {
+      const ipIds = [interesesUsuario.ip_1, interesesUsuario.ip_2, interesesUsuario.ip_3, interesesUsuario.ip_4].filter(Boolean)
+      const iaIds = [interesesUsuario.ia_1, interesesUsuario.ia_2, interesesUsuario.ia_3, interesesUsuario.ia_4].filter(Boolean)
+      const [personales, academicos] = await Promise.all([
+        ipIds.length ? InteresPersonal.findAll({ where: { id_interes_personal: { [Op.in]: ipIds } }, attributes: ['nombre_interes'] }) : [],
+        iaIds.length ? InteresAcademico.findAll({ where: { id_interes_academico: { [Op.in]: iaIds } }, attributes: ['nombre_interes'] }) : []
+      ])
+      intereses = { personales, academicos }
+    }
+
+    // Call LLM
+    let narrativeMap = {}
+    try {
+      const llmResult = await generateCareerNarratives({
+        userScores,
+        userProfile: { id_tipo_institucion: user.id_tipo_institucion, id_region_preferencia: user.id_region_preferencia },
+        intereses,
+        recommendations: rows
+      })
+      for (const n of llmResult.narratives) {
+        narrativeMap[n.carrera_id] = n.narrative
+      }
+    } catch (llmError) {
+      console.error('LLM error:', llmError?.message)
+    }
+
+    const enriched = rows.map(r => ({
+      ...r,
+      narrative: narrativeMap[r.carrera_id] || null
+    }))
+
+    res.status(HttpStatusCode.OK).json({
+      success: true,
+      message: 'Recomendaciones con análisis obtenidas exitosamente',
+      data: enriched
+    })
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
 const setSegmentacion = async (req, res) => {
   const { email } = req.params;
   const { data } = req.body;
@@ -2606,6 +2746,7 @@ export {
   sumInfoMetrics,
   getRecommendation,
   getAcceptRecommendation,
+  generateRecommendationNarrative,
   getSegmentacion,
   setSoftSkills,
   setSegmentacion,
