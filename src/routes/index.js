@@ -4,6 +4,7 @@ import scoresRoutes from './scores.js'
 import feedback from './feedback.js'
 import payments from './payments.js'
 import chat from './chat.js'
+import admin from './admin.js'
 
 const routes = [
   users,
@@ -11,7 +12,8 @@ const routes = [
   scoresRoutes,
   feedback,
   payments,
-  chat
+  chat,
+  admin
 ]
 
 export default routes
