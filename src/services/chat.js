@@ -7,7 +7,7 @@ const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
 // ─── Funciones que ejecutan las herramientas ───────────────────────────────
 
-const buscarCarreras = async (params) => {
+export const buscarCarreras = async (params) => {
   const {
     nombre_carrera, nombre_institucion, id_tipo_institucion,
     area, region, region_sede_id, modalidad, orden_por, orden_dir, limit = 5
@@ -16,7 +16,7 @@ const buscarCarreras = async (params) => {
   const validOrders = ['valor_arancel', 'valor_matricula', 'ultimo_matriculado', 'duracion_carrera_semestres']
   const orderField = validOrders.includes(orden_por) ? orden_por : 'valor_arancel'
   const orderDir   = orden_dir === 'DESC' ? 'DESC' : 'ASC'
-  const maxLimit   = Math.min(Number(limit) || 3, 10)
+  const maxLimit   = Math.min(Number(limit) || 3, 200)
 
   let sql = `
     SELECT TOP ${maxLimit + 1}
@@ -88,6 +88,46 @@ const buscarBecas = async (params) => {
     otorgada_por: b.otorgada_por,
     dirigido_a: b.dirigido_a,
     descripcion: b.descripcion
+  }))
+}
+
+export const buscarCarrerasMapa = async ({ nombre_carrera, id_tipo_institucion, region_sede_id }) => {
+  const CI_AI = 'COLLATE SQL_Latin1_General_CP1_CI_AI'
+  let sql = `
+    SELECT DISTINCT
+      a.nombre_carrera,
+      a.nombre_institucion,
+      a.id_tipo_institucion,
+      a.region_sede_id,
+      a.region_sede,
+      a.comuna_sede,
+      b.valor_arancel,
+      b.institucion_acreditada
+    FROM cs.maestra_carreras a
+    LEFT JOIN cs.info_carreras b ON (
+      a.id_carrera              = b.id_carrera
+      AND a.id_tipo_institucion = b.id_tipo_institucion
+      AND a.id_institucion      = b.id_institucion
+      AND a.region_sede_id      = b.region_sede_id
+      AND a.comuna_sede         = b.comuna_sede
+    )
+    WHERE 1=1
+  `
+  const replacements = []
+  if (nombre_carrera)      { sql += ` AND a.nombre_carrera ${CI_AI} LIKE ?`;  replacements.push(`%${nombre_carrera}%`) }
+  if (id_tipo_institucion) { sql += ` AND a.id_tipo_institucion = ?`;          replacements.push(Number(id_tipo_institucion)) }
+  if (region_sede_id)      { sql += ` AND a.region_sede_id = ?`;               replacements.push(Number(region_sede_id)) }
+
+  const [rows] = await sequelize.query(sql, { replacements })
+  return rows.map(r => ({
+    carrera:                r.nombre_carrera,
+    institucion:            r.nombre_institucion,
+    tipo:                   r.id_tipo_institucion === 1 ? 'Universidad' : r.id_tipo_institucion === 2 ? 'Instituto Profesional' : 'CFT',
+    region_sede_id:         r.region_sede_id,
+    region:                 r.region_sede,
+    comuna:                 r.comuna_sede,
+    arancel_anual_clp:      r.valor_arancel,
+    institucion_acreditada: r.institucion_acreditada
   }))
 }
 

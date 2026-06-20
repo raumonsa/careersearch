@@ -1,5 +1,5 @@
 import { Users, PuntajesUsuario, Simulaciones, Location } from '../../models/users/users.js'
-import { chatWithSofia } from '../../services/chat.js'
+import { chatWithSofia, buscarCarreras, buscarCarrerasMapa } from '../../services/chat.js'
 import HttpStatusCode from '../../util/http-status-code.js'
 
 export const sendMessage = async (req, res) => {
@@ -62,6 +62,17 @@ export const sendMessage = async (req, res) => {
   } catch (error) {
     console.error('Error chat Sofía:', error)
     return res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).json({ success: false, message: 'Error al procesar el mensaje' })
+  }
+}
+
+export const getMapData = async (req, res) => {
+  try {
+    const { nombre_carrera, region_sede_id, id_tipo_institucion } = req.query
+    const resultados = await buscarCarrerasMapa({ nombre_carrera, region_sede_id, id_tipo_institucion })
+    res.json({ success: true, resultados })
+  } catch (error) {
+    console.error('Error mapa:', error)
+    res.status(500).json({ success: false, message: 'Error al obtener datos del mapa' })
   }
 }
 
