@@ -2522,11 +2522,23 @@ const getUserPlan = async (req, res) => {
     if (!user) {
       return res.status(HttpStatusCode.BAD_REQUEST).json({ success: false, message: 'Usuario no encontrado' })
     }
+    // Auto-downgrade si el plan premium venció
+    if (user.plan_rol === 'premium' && user.plan_renovacion && new Date(user.plan_renovacion) < new Date()) {
+      await Users.update(
+        { plan_rol: 'free', reco_limite: 3, chat_limite: 3 },
+        { where: { email } }
+      )
+      user.plan_rol = 'free'
+      user.reco_limite = 3
+      user.chat_limite = 3
+    }
+
     const reco_usadas = user.reco_usadas ?? 0
     const reco_limite = user.reco_limite ?? 3
     const reco_creditos_extra = user.reco_creditos_extra ?? 0
     const disponibles = reco_limite + reco_creditos_extra - reco_usadas
 
+    res.set('Cache-Control', 'no-store')
     res.status(HttpStatusCode.OK).json({
       success: true,
       data: {
@@ -2535,9 +2547,29 @@ const getUserPlan = async (req, res) => {
         reco_limite,
         reco_creditos_extra,
         disponibles: Math.max(disponibles, 0),
-        plan_renovacion: user.plan_renovacion ?? null
+        plan_renovacion: user.plan_renovacion
+          ? new Date(user.plan_renovacion).toISOString().split('T')[0]
+          : null
       }
     })
+  } catch (error) {
+    errorHandler(error, req, res)
+  }
+}
+
+const cancelPlan = async (req, res) => {
+  const { email } = req.body
+  if (!email) return res.status(400).json({ success: false, message: 'email requerido' })
+  try {
+    const user = await Users.findOne({ where: { email } })
+    if (!user) return res.status(404).json({ success: false, message: 'Usuario no encontrado' })
+    if (user.plan_rol !== 'premium') return res.status(400).json({ success: false, message: 'El usuario no tiene plan premium' })
+
+    await Users.update(
+      { plan_rol: 'free', reco_limite: 3, chat_limite: 3, plan_renovacion: null },
+      { where: { email } }
+    )
+    return res.json({ success: true, message: 'Plan cancelado correctamente' })
   } catch (error) {
     errorHandler(error, req, res)
   }
@@ -2795,6 +2827,7 @@ export {
   getAcceptRecommendation,
   generateRecommendationNarrative,
   getUserPlan,
+  cancelPlan,
   getSegmentacion,
   setSoftSkills,
   setSegmentacion,

@@ -1,4 +1,4 @@
-import { MercadoPagoConfig, Preference, Payment } from 'mercadopago'
+import { MercadoPagoConfig, Preference, Payment, PreApproval } from 'mercadopago'
 
 const client = new MercadoPagoConfig({ accessToken: process.env.MP_ACCESS_TOKEN })
 
@@ -7,13 +7,6 @@ const PRODUCTOS = {
     id: 'extra_reco',
     title: 'Recomendación adicional - Career Search',
     unit_price: 990,
-    quantity: 1,
-    currency_id: 'CLP'
-  },
-  premium: {
-    id: 'premium_mensual',
-    title: 'Plan Premium mensual - Career Search (10 recomendaciones)',
-    unit_price: 4990,
     quantity: 1,
     currency_id: 'CLP'
   }
@@ -27,7 +20,6 @@ export const crearPreferencia = async ({ tipo, email }) => {
   if (!item) throw new Error(`Tipo de producto inválido: ${tipo}`)
 
   const isLocalTunnel = BASE_URL.includes('loca.lt') || BASE_URL.includes('ngrok') || BASE_URL.includes('localhost')
-
   const isLocalhost = FRONTEND_URL.includes('localhost') || FRONTEND_URL.includes('127.0.0.1')
 
   const body = {
@@ -44,18 +36,46 @@ export const crearPreferencia = async ({ tipo, email }) => {
     ...(isLocalTunnel ? {} : { notification_url: `${BASE_URL}/api/v1/unapp-api/payments/webhook` })
   }
 
-  console.log('🛒 Creando preferencia MP:', JSON.stringify(body, null, 2))
-  console.log('🔑 Token MP (primeros 20 chars):', process.env.MP_ACCESS_TOKEN?.substring(0, 20))
-
   const preference = new Preference(client)
-  try {
-    const result = await preference.create({ body })
-    console.log('✅ Preferencia creada:', result?.id)
-    return result
-  } catch (err) {
-    console.error('❌ Error MP SDK:', JSON.stringify(err, null, 2))
-    throw err
+  const result = await preference.create({ body })
+  console.log('✅ Preferencia creada:', result?.id)
+  return result
+}
+
+export const crearSuscripcion = async ({ email }) => {
+  const isLocalTunnel = BASE_URL.includes('loca.lt') || BASE_URL.includes('ngrok') || BASE_URL.includes('localhost')
+  // MP PreApproval exige HTTPS en back_url — si el frontend es localhost usamos la URL de producción
+  const safeBackUrl = FRONTEND_URL.startsWith('https') ? FRONTEND_URL : 'https://unapp.syscode.cloud'
+
+  const body = {
+    back_url: `${safeBackUrl}/payment-result?status=success&tipo=premium`,
+    reason: 'Plan Premium Career Search - 10 recomendaciones IA + Sofía',
+    external_reference: email,
+    payer_email: email,
+    auto_recurring: {
+      frequency: 1,
+      frequency_type: 'months',
+      transaction_amount: 4990,
+      currency_id: 'CLP'
+    },
+    status: 'pending',
+    ...(isLocalTunnel ? {} : { notification_url: `${BASE_URL}/api/v1/unapp-api/payments/webhook` })
   }
+
+  const preApproval = new PreApproval(client)
+  const result = await preApproval.create({ body })
+  console.log('✅ Suscripción creada:', result?.id)
+  return result
+}
+
+export const cancelarSuscripcion = async (subscriptionId) => {
+  const preApproval = new PreApproval(client)
+  return await preApproval.update({ id: subscriptionId, body: { status: 'cancelled' } })
+}
+
+export const obtenerSuscripcion = async (subscriptionId) => {
+  const preApproval = new PreApproval(client)
+  return await preApproval.get({ id: subscriptionId })
 }
 
 export const obtenerPago = async (paymentId) => {

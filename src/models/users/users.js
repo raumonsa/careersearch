@@ -193,6 +193,16 @@ const Users = sequelize.define('usuarios_registrados', {
     type: DataTypes.STRING(100),
     allowNull: true
   },
+  chat_mensajes_usados: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    defaultValue: 0
+  },
+  chat_limite: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    defaultValue: 3
+  },
   createdAt: {
     type: DataTypes.DATE,
     allowNull: false

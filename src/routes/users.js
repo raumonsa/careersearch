@@ -33,6 +33,7 @@ import {
   getAcceptRecommendation,
   generateRecommendationNarrative,
   getUserPlan,
+  cancelPlan,
   getSegmentacion,
   setSoftSkills,
   setSegmentacion,
@@ -91,6 +92,7 @@ router.get(`${baseUrl}/generate-recommendation`, getRecommendation)
 router.get(`${baseUrl}/accept-recommendation`, getAcceptRecommendation)
 router.get(`${baseUrl}/recommendation-narrative`, generateRecommendationNarrative)
 router.get(`${baseUrl}/plan/:email`, getUserPlan)
+router.post(`${baseUrl}/cancel-plan`, cancelPlan)
 router.get(`${baseUrl}/segmentacion`, getSegmentacion)
 router.put(`${baseUrl}/soft-skills/:email`, setSoftSkills)
 router.put(`${baseUrl}/segment/:email`, setSegmentacion)
