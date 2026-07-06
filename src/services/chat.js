@@ -19,7 +19,7 @@ export const buscarCarreras = async (params) => {
   const maxLimit   = Math.min(Number(limit) || 3, 200)
 
   let sql = `
-    SELECT TOP ${maxLimit + 1}
+    SELECT
       a.nombre_carrera, a.nombre_institucion, a.id_tipo_institucion,
       a.region_sede, a.region_sede_id, a.comuna_sede,
       b.valor_arancel, b.valor_matricula, b.duracion_carrera_semestres,
@@ -40,16 +40,15 @@ export const buscarCarreras = async (params) => {
 
   const replacements = []
 
-  const CI_AI = 'COLLATE SQL_Latin1_General_CP1_CI_AI'
-  if (nombre_carrera)      { sql += ` AND a.nombre_carrera ${CI_AI} LIKE ?`;      replacements.push(`%${nombre_carrera}%`) }
-  if (nombre_institucion)  { sql += ` AND a.nombre_institucion ${CI_AI} LIKE ?`;  replacements.push(`%${nombre_institucion}%`) }
-  if (id_tipo_institucion) { sql += ` AND a.id_tipo_institucion = ?`;             replacements.push(Number(id_tipo_institucion)) }
-  if (region_sede_id)      { sql += ` AND a.region_sede_id = ?`;                  replacements.push(Number(region_sede_id)) }
-  else if (region)         { sql += ` AND a.region_sede ${CI_AI} LIKE ?`;         replacements.push(`%${region}%`) }
-  if (modalidad)           { sql += ` AND b.modalidad ${CI_AI} LIKE ?`;           replacements.push(`%${modalidad}%`) }
-  if (area)                { sql += ` AND c.nombre_area ${CI_AI} LIKE ?`;         replacements.push(`%${area}%`) }
+  if (nombre_carrera)      { sql += ` AND a.nombre_carrera ILIKE ?`;      replacements.push(`%${nombre_carrera}%`) }
+  if (nombre_institucion)  { sql += ` AND a.nombre_institucion ILIKE ?`;  replacements.push(`%${nombre_institucion}%`) }
+  if (id_tipo_institucion) { sql += ` AND a.id_tipo_institucion = ?`;     replacements.push(Number(id_tipo_institucion)) }
+  if (region_sede_id)      { sql += ` AND a.region_sede_id = ?`;          replacements.push(Number(region_sede_id)) }
+  else if (region)         { sql += ` AND a.region_sede ILIKE ?`;         replacements.push(`%${region}%`) }
+  if (modalidad)           { sql += ` AND b.modalidad ILIKE ?`;           replacements.push(`%${modalidad}%`) }
+  if (area)                { sql += ` AND c.nombre_area ILIKE ?`;         replacements.push(`%${area}%`) }
 
-  sql += ` ORDER BY b.${orderField} ${orderDir}`
+  sql += ` ORDER BY b.${orderField} ${orderDir} LIMIT ${maxLimit + 1}`
 
   const [rows] = await sequelize.query(sql, { replacements })
 
@@ -92,7 +91,6 @@ const buscarBecas = async (params) => {
 }
 
 export const buscarCarrerasMapa = async ({ nombre_carrera, id_tipo_institucion, region_sede_id }) => {
-  const CI_AI = 'COLLATE SQL_Latin1_General_CP1_CI_AI'
   let sql = `
     SELECT DISTINCT
       a.nombre_carrera,
@@ -114,9 +112,9 @@ export const buscarCarrerasMapa = async ({ nombre_carrera, id_tipo_institucion, 
     WHERE 1=1
   `
   const replacements = []
-  if (nombre_carrera)      { sql += ` AND a.nombre_carrera ${CI_AI} LIKE ?`;  replacements.push(`%${nombre_carrera}%`) }
-  if (id_tipo_institucion) { sql += ` AND a.id_tipo_institucion = ?`;          replacements.push(Number(id_tipo_institucion)) }
-  if (region_sede_id)      { sql += ` AND a.region_sede_id = ?`;               replacements.push(Number(region_sede_id)) }
+  if (nombre_carrera)      { sql += ` AND a.nombre_carrera ILIKE ?`;  replacements.push(`%${nombre_carrera}%`) }
+  if (id_tipo_institucion) { sql += ` AND a.id_tipo_institucion = ?`; replacements.push(Number(id_tipo_institucion)) }
+  if (region_sede_id)      { sql += ` AND a.region_sede_id = ?`;      replacements.push(Number(region_sede_id)) }
 
   const [rows] = await sequelize.query(sql, { replacements })
   return rows.map(r => ({

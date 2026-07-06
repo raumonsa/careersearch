@@ -11,16 +11,14 @@ export const getAdminStats = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Acceso no autorizado' })
     }
 
-    const mesActual = `YEAR(createdAt) = YEAR(GETDATE()) AND MONTH(createdAt) = MONTH(GETDATE())`
-
     const [kpiRows, planRows, mesesRows, regionesRows] = await Promise.all([
 
       sequelize.query(`
         SELECT
-          COUNT(*)                                                                AS total_usuarios,
-          SUM(CASE WHEN plan_rol = 'premium' THEN 1 ELSE 0 END)                  AS usuarios_premium,
-          SUM(CASE WHEN ${mesActual} THEN 1 ELSE 0 END)                          AS nuevos_este_mes,
-          ISNULL(SUM(chat_mensajes_usados), 0)                                   AS total_mensajes_sofia
+          COUNT(*)                                                                                         AS total_usuarios,
+          SUM(CASE WHEN plan_rol = 'premium' THEN 1 ELSE 0 END)                                          AS usuarios_premium,
+          SUM(CASE WHEN DATE_TRUNC('month', "createdAt") = DATE_TRUNC('month', NOW()) THEN 1 ELSE 0 END) AS nuevos_este_mes,
+          COALESCE(SUM(chat_mensajes_usados), 0)                                                          AS total_mensajes_sofia
         FROM cs.usuarios_registrados
       `, { type: QueryTypes.SELECT }),
 
@@ -34,18 +32,16 @@ export const getAdminStats = async (req, res) => {
 
       sequelize.query(`
         SELECT
-          CAST(YEAR(createdAt) AS VARCHAR) + '-' +
-            RIGHT('0' + CAST(MONTH(createdAt) AS VARCHAR), 2) AS mes,
+          TO_CHAR("createdAt", 'YYYY-MM') AS mes,
           COUNT(*) AS cantidad
         FROM cs.usuarios_registrados
-        WHERE createdAt >= DATEADD(MONTH, -11,
-          CAST(CAST(YEAR(GETDATE()) AS VARCHAR) + '-' + CAST(MONTH(GETDATE()) AS VARCHAR) + '-01' AS DATE))
-        GROUP BY YEAR(createdAt), MONTH(createdAt)
-        ORDER BY YEAR(createdAt), MONTH(createdAt)
+        WHERE "createdAt" >= DATE_TRUNC('month', NOW()) - INTERVAL '11 months'
+        GROUP BY TO_CHAR("createdAt", 'YYYY-MM')
+        ORDER BY TO_CHAR("createdAt", 'YYYY-MM')
       `, { type: QueryTypes.SELECT }),
 
       sequelize.query(`
-        SELECT TOP 8
+        SELECT
           zr.nombre_region AS region,
           COUNT(*) AS cantidad
         FROM cs.usuarios_registrados u
@@ -55,12 +51,13 @@ export const getAdminStats = async (req, res) => {
         WHERE u.id_region IS NOT NULL
         GROUP BY zr.nombre_region
         ORDER BY cantidad DESC
+        LIMIT 8
       `, { type: QueryTypes.SELECT })
     ])
 
     const kpi = kpiRows[0]
-    const total   = Number(kpi.total_usuarios)   || 0
-    const premium = Number(kpi.usuarios_premium)  || 0
+    const total   = Number(kpi.total_usuarios)  || 0
+    const premium = Number(kpi.usuarios_premium) || 0
 
     res.json({
       success: true,

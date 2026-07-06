@@ -39,7 +39,7 @@ import { Metricas } from "../../models/users/feedback.js";
 
 const ITEMS_PER_PAGE = 5;
 const DEFAULT_PAGE = 1;
-const CURRENT_TIMESTAMP = Sequelize.literal("GETDATE()");
+const CURRENT_TIMESTAMP = Sequelize.literal("NOW()");
 
 const getUser = async (req, res, next) => {
   const { email } = req.params;
@@ -951,7 +951,7 @@ const calculateScore = async (req, res) => {
           id_carrera: infoCarrera.id_carrera,
           id_institucion: infoCarrera.id_institucion,
           region_sede_id: masterCareer[j].region_sede_id,
-          fecha_simulacion: sequelize.literal("GETDATE()"),
+          fecha_simulacion: sequelize.literal("NOW()"),
           nombre_carrera: masterCareer[j].nombre_carrera,
           puntaje: Math.trunc(puntaje),
         });
@@ -1433,10 +1433,11 @@ const getLastSimulations = async (req, res) => {
       ),
       -- De las carreras únicas, me dejó las 3 simuladas más recientes
       top_carreras AS (
-          SELECT TOP 3 *
+          SELECT *
           FROM por_carrera
           WHERE rn = 1
           ORDER BY fecha_simulacion DESC
+          LIMIT 3
       )
       SELECT
           nombre_institucion,
@@ -2041,7 +2042,7 @@ const createNews = async (req, res, next) => {
         :cuerpo,
         :url_imagen,
         :autor,
-        CONVERT(DATETIME, :fecha_publicacion, 121)
+        CAST(:fecha_publicacion AS TIMESTAMP)
       )
       `,
       {
@@ -2074,14 +2075,14 @@ const getEvents = async (req, res, next) => {
   try {
     const events = await sequelize.query(
       `
-      SELECT TOP 3
-        id,
+      SELECT id,
         fecha,
         nombre,
         fecha_carga
       FROM cs.eventos_paes
-      WHERE fecha > GETDATE()
+      WHERE fecha > NOW()
       ORDER BY fecha ASC
+      LIMIT 3
       `,
       {
         type: sequelize.QueryTypes.SELECT,
@@ -2244,7 +2245,7 @@ const getRecommendation = async (req, res, next) => {
 
     await sequelize
       .query(
-        'EXECUTE cs.sp_recomendar_top3_sector @uid= :id_usuario, @version_modelo=:version;',
+        'CALL cs.sp_recomendar_top3_sector(:id_usuario, :version)',
         {
           replacements: { id_usuario: user_id, version: 'v1' },
           type: sequelize.QueryTypes.SELECT
@@ -2255,7 +2256,7 @@ const getRecommendation = async (req, res, next) => {
     SELECT
         rec.carrera_id,
         rec.carrera_recomendada,
-        rec.[rank] AS ranking,
+        rec."rank" AS ranking,
         us.id_region AS region_usuario
     FROM cs.usuarios_recomendacion rec
     LEFT JOIN cs.usuarios_registrados us
@@ -2324,7 +2325,7 @@ agg_priorizada AS (
     FROM agg
 )
 
-SELECT TOP 3                                
+SELECT
     a.carrera_id,
     a.carrera_recomendada,
     a.ranking,
@@ -2338,15 +2339,17 @@ SELECT TOP 3
     a.corte_mas_bajo,
     x.nombre_institucion AS institucion_menor_corte
 FROM agg_priorizada a
-CROSS APPLY (
-    SELECT TOP 1 nombre_institucion
+CROSS JOIN LATERAL (
+    SELECT nombre_institucion
     FROM base_filtrada b
     WHERE b.carrera_id = a.carrera_id
       AND b.region_sede_id = a.region_resultado
     ORDER BY b.ultimo_matriculado ASC
+    LIMIT 1
 ) x
-WHERE a.rn = 1                              
-ORDER BY a.ranking ASC;
+WHERE a.rn = 1
+ORDER BY a.ranking ASC
+LIMIT 3
 
     `, {
       replacements: { user_id: user_id, version: 'v1' },
@@ -2397,7 +2400,7 @@ const getAcceptRecommendation = async (req, res) => {
 
     await sequelize
       .query(
-        'EXECUTE cs.sp_aceptar_recomendacion @uid= :id_usuario, @id_carrera=:id_carrera;',
+        'CALL cs.sp_aceptar_recomendacion(:id_usuario, :id_carrera)',
         {
           replacements: { id_usuario: user_id, id_carrera: career_id },
           type: sequelize.QueryTypes.SELECT
@@ -2650,20 +2653,22 @@ const generateRecommendationNarrative = async (req, res) => {
       agg_priorizada AS (
         SELECT *, ROW_NUMBER() OVER (PARTITION BY carrera_id ORDER BY corte_mas_bajo ASC) AS rn FROM agg
       )
-      SELECT TOP 3
+      SELECT
         a.carrera_id, a.carrera_recomendada, a.ranking, a.region_resultado, a.region_resultado_name,
         a.distancia_region,
         CASE WHEN a.distancia_region = 0 THEN 'Tu región' ELSE 'Región más cercana donde encuentras esta carrera' END AS disponibilidad_region,
         a.valor_promedio_arancel, a.corte_mas_bajo,
         x.nombre_institucion AS institucion_menor_corte
       FROM agg_priorizada a
-      CROSS APPLY (
-        SELECT TOP 1 nombre_institucion FROM base_filtrada b
+      CROSS JOIN LATERAL (
+        SELECT nombre_institucion FROM base_filtrada b
         WHERE b.carrera_id = a.carrera_id AND b.region_sede_id = a.region_resultado
         ORDER BY b.ultimo_matriculado ASC
+        LIMIT 1
       ) x
       WHERE a.rn = 1
-      ORDER BY a.ranking ASC;
+      ORDER BY a.ranking ASC
+      LIMIT 3
     `, { replacements: { user_id }, type: sequelize.QueryTypes.SELECT })
 
     if (!rows || rows.length === 0) {
